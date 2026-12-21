@@ -50,7 +50,7 @@ def heard_language(lines, lang):
     native = sum(1 for l in lead if l.get("orig"))
     if lang in ("ja", "ko", "zh", "yue") and native < 0.5 * max(1, len(lead)):
         return "en" if native else None
-    return {"yue": "zh"}.get(lang, lang)
+    return lang   # Cantonese stays "yue": heard as "zh" its words were spelled in pinyin and never matched jyutping lines
 
 
 def check_job(job_dir, save=True):
