@@ -66,6 +66,11 @@ class Review(unittest.TestCase):
         self.assertEqual((it["text"], it["line"]), ("three", 2))
         self.assertIn("2 lines after it", it["what"])
 
+    def test_moved_past_a_line_with_the_same_words(self):
+        L = lambda *ls: [{"words": [[s, s + 1, w]]} for s, w in ls]
+        out = reviews.moved_lines(L((1, "one"), (4, "la"), (7, "la"), (20, "end")), L((1, "one"), (7, "la"), (12, "la"), (20, "end")))
+        self.assertEqual([(o["words"][0][0], n["words"][0][0]) for o, n in out], [(4, 12)])
+
     def test_moved_again_then_put_back(self):
         jid = make_song()
         move(jid, 2, -0.8, headers=KS)

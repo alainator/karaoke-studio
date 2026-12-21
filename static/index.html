@@ -2617,7 +2617,8 @@ function stopReview() {
 function playReview(it, key) {
   stopReview();
   const o = it.options.find(x => x.key === key), off = it.offset;
-  const from = Math.max(0, Math.min(...it.options.map(x => x.words[0][0])) + off - 2), to = Math.max(...it.options.map(x => x.words[x.words.length - 1][1])) + off + 1;
+  const st = it.options.map(x => x.words[0][0]), far = Math.max(...st) - Math.min(...st) > 6, span = far ? [o] : it.options;   // far apart: only this timing's own spot
+  const from = Math.max(0, Math.min(...span.map(x => x.words[0][0])) + off - 2), to = Math.max(...span.map(x => x.words[x.words.length - 1][1])) + off + (far ? 2 : 1);
   const v = $("#rvv"), src = `/api/jobs/${it.job}/file/video.mp4?v=${it.video_v}`, vs = `/api/jobs/${it.job}/file/vocals.m4a?v=${it.video_v}`;
   $("#rvbox").style.display = "";
   if (!v.src.endsWith(src)) v.src = src;

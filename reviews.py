@@ -86,6 +86,16 @@ def find_line(lines, text, start, near=3.0):
 
 def moved_lines(old, new):
     """[(old line, new line)] for lines whose words stayed the same and whose start or end moved more than MOVED."""
+    # lines that didn't move go first: a line moved past another with the same words (a chorus repeat) must not be paired
+    # with that one
+    new, rest = list(new), []
+    for o in old:
+        i = next((i for i, n in enumerate(new) if same_timing(_words(o), _words(n))), None)
+        if i is None:
+            rest.append(o)
+        else:
+            new.pop(i)
+    old = rest
     a, b = [text_of(l) for l in old], [text_of(l) for l in new]
     out = []
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
