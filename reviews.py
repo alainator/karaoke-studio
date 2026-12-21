@@ -254,8 +254,9 @@ def stats(items):
     return out
 
 
-def answer(rid, verdict, actor, note=None, applied=None):
-    """Record a person's answer. applied: what was done to the song ("set to A" / ...), or None."""
+def answer(rid, verdict, actor, note=None, applied=None, before=None):
+    """Record a person's answer. applied: what was done to the song ("set to A" / ...), or None; before: the line's
+    marks (weak, ok, why) from before that, so the answer can be taken back."""
     if verdict not in VERDICTS:
         raise ValueError("verdict")
     with _lock:
@@ -264,9 +265,24 @@ def answer(rid, verdict, actor, note=None, applied=None):
         if x is None:
             raise KeyError(rid)
         x["answer"] = {"verdict": verdict, "by": actor.get("name"), "at": round(time.time(), 3),
-                       "note": " ".join(str(note or "").split())[:300] or None, "applied": applied}
+                       "note": " ".join(str(note or "").split())[:300] or None, "applied": applied, "live": x["live"], "before": before}
         x["state"] = "answered"
         if applied and verdict in ("a", "b"):
             x["live"] = verdict
+        _save(d)
+        return x
+
+
+def reopen(rid):
+    """Take an answer back: the item is open again, as it was. "undone" counts it (a blind item may have shown its
+    roles in between). The caller has put the line back first when the answer changed it."""
+    with _lock:
+        d = _load()
+        x = next((x for x in d["items"] if x["id"] == rid), None)
+        if x is None:
+            raise KeyError(rid)
+        if x["state"] != "answered":
+            raise ValueError("not answered")
+        x.update(live=x["answer"].get("live") or x["live"], state="open", answer=None, undone=x.get("undone", 0) + 1)
         _save(d)
         return x

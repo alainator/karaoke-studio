@@ -1307,7 +1307,7 @@ async def answer_review(rid: str, req: Request):
         raise HTTPException(404, "no such review")
     if x["state"] != "open":
         raise HTTPException(409, "already answered or closed")
-    applied = None
+    applied = before = None
     if b.get("apply", True) and (v == "neither" or (v in ("a", "b") and v != x["live"])):
         with lock:
             job = load(x["job"])
@@ -1318,6 +1318,7 @@ async def answer_review(rid: str, req: Request):
             if i is None or not reviews.same_timing(reviews._words(old[i]), live):
                 raise HTTPException(409, "the line changed since; open the song to look at it")
             lines = json.loads(json.dumps(old))
+            before = {k: old[i].get(k) for k in ("weak", "ok", "why")}
             if v == "neither":
                 lines[i].update(weak=True, ok=False, why="a person heard both timings wrong (Review)")
                 what, applied = "review: both timings wrong, marked ⚠", "marked ⚠"
@@ -1327,8 +1328,42 @@ async def answer_review(rid: str, req: Request):
                 lines.sort(key=lambda l: l["words"][0][0])
                 what, applied = f"review: set to {reviews.opt(x, v)['label']}", f"set to {reviews.opt(x, v)['label']}"
             _write_lines(x["job"], job, old, cast, lines, cast, actor, what)
-    it = reviews.answer(rid, v, actor, note=b.get("note"), applied=applied)
+    it = reviews.answer(rid, v, actor, note=b.get("note"), applied=applied, before=before)
     return {"item": _review_out(it), "open": reviews.open_count()}
+
+
+@app.post("/api/reviews/{rid}/undo")
+async def undo_review(rid: str, req: Request):
+    """Take an answer back (a wrong tap): the item is open again, and a line the answer changed goes back as it was.
+    Only people, like answering. Refused when that line was edited since."""
+    check_origin(req)
+    actor = agents.actor_of(req)
+    if actor.get("kind") in ("agent", "ks"):
+        raise HTTPException(403, "only a person takes back a review's answer")
+    x = reviews.get(rid)
+    if x is None:
+        raise HTTPException(404, "no such review")
+    if x["state"] != "answered":
+        raise HTTPException(409, "it isn't answered")
+    ans = x["answer"]
+    if ans.get("applied"):
+        if ans.get("before") is None:
+            raise HTTPException(409, "answered before Undo existed; use Undo on the song's page")
+        with lock:
+            job = load(x["job"])
+            wp = job_path(x["job"], "words.json")
+            old, cast = load_lines(wp), load_cast(wp)
+            now = reviews.opt(x, x["live"])["words"]
+            i = reviews.find_line(old, x["text"], now[0][0], near=0.05)
+            if i is None or not reviews.same_timing(reviews._words(old[i]), now):
+                raise HTTPException(409, "the line changed since; open the song to look at it")
+            lines = json.loads(json.dumps(old))
+            lines[i]["words"] = reviews.opt(x, ans["live"])["words"]
+            lines[i].update(ans["before"])
+            lines.sort(key=lambda l: l["words"][0][0])
+            _write_lines(x["job"], job, old, cast, lines, cast, actor, "review: answer taken back")
+    it = reviews.reopen(rid)
+    return {"item": _review_out(it), "note": ans.get("note"), "open": reviews.open_count()}
 
 
 @app.get("/api/jobs/{jid}/history")

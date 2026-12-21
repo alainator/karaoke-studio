@@ -139,6 +139,28 @@ class Review(unittest.TestCase):
         self.assertTrue(all("role" in o for o in done["options"]))
         self.assertEqual(api("GET", "/api/reviews?state=done")[2]["stats"]["bench new2"]["right"], 1)
 
+    def test_undo_an_answer(self):
+        jid = make_song()
+        wp = A.job_path(jid, "words.json")
+        orig = load_lines(wp)
+        for n in (1, 2, 3):
+            api("POST", "/api/reviews", {"job": jid, "line": n, "shift": -0.5}, headers=KS)
+        its = items(jid)
+        for it, v in zip(its, ("a", "b", "neither")):          # nothing applied / line set / line marked
+            u = f"/api/reviews/{it['id']}/undo"
+            self.assertEqual(api("POST", u, {}, headers=ME)[0], 409)          # not answered yet
+            self.assertEqual(api("POST", f"/api/reviews/{it['id']}/answer", {"verdict": v, "note": "n"}, headers=ME)[0], 200)
+            self.assertEqual(api("POST", u, {}, headers=KS)[0], 403)
+            st, _, b = api("POST", u, {}, headers=ME)
+            self.assertEqual((st, b.get("note"), b["item"]["state"], b["item"]["answer"]), (200, "n", "open", None), b)
+            now = load_lines(wp)
+            self.assertEqual([(l["words"], bool(l.get("weak")), l.get("why")) for l in now],
+                             [(l["words"], bool(l.get("weak")), l.get("why")) for l in orig])
+        self.assertEqual(len(items(jid)), 3)                   # all open again, and answerable
+        self.assertEqual(api("POST", f"/api/reviews/{its[1]['id']}/answer", {"verdict": "b"}, headers=ME)[0], 200)
+        move(jid, 1, 0.4, headers=ME)                          # edited since: Undo leaves the person's edit alone
+        self.assertEqual(api("POST", f"/api/reviews/{its[1]['id']}/undo", {}, headers=ME)[0], 409)
+
     def test_answer_refused_when_line_changed(self):
         jid = make_song()
         api("POST", "/api/reviews", {"job": jid, "line": 3, "shift": -0.6}, headers=KS)

@@ -2559,8 +2559,8 @@ const RV_VERDICT = it => ({a: `${rvLabel(it, "a")} is right`, b: `${rvLabel(it, 
 const rvLabel = (it, k) => (it.options.find(o => o.key === k) || {}).label || k.toUpperCase();
 function rvCard(it) {
   const song = `<a class="lnk" href="#jobs/${esc(it.job)}">${esc(it.artist || "")} – ${esc(it.title || it.job)}${it.line ? ` · line ${it.line}` : ""} →</a>`;
-  const who = it.kind === "bench" ? `benchmark line, shown blind${it.what ? " (" + esc(it.what) + ")" : ""}` : `${RV_KIND[it.kind]} <b>${esc(it.by.name)}</b>${it.what ? " · " + esc(it.what) : ""}`;
-  const opts = it.options.map(o => `<button class="ghost sm" data-rvplay="${esc(it.id)}:${o.key}">▶ ${esc(o.label)}</button>${it.blind && it.state === "open" ? "" : `<span class="when">starts ${fmtT(o.words[0][0] + it.offset)}</span>`}`).join("");
+  const who = it.kind === "bench" ? `benchmark line, shown blind${it.what && RV.state !== "open" ? " (" + esc(it.what) + ")" : ""}` : `${RV_KIND[it.kind]} <b>${esc(it.by.name)}</b>${it.what ? " · " + esc(it.what) : ""}`;
+  const opts = it.options.map(o => `<button class="ghost sm" data-rvplay="${esc(it.id)}:${o.key}">▶ ${esc(o.label)}</button>${it.blind && RV.state === "open" ? "" : `<span class="when">starts ${fmtT(o.words[0][0] + it.offset)}</span>`}`).join("");
   let foot;
   if (it.state === "open") {
     const V = RV_VERDICT(it);
@@ -2568,10 +2568,10 @@ function rvCard(it) {
       <div class="row acts"><input type="text" id="rvnote-${esc(it.id)}" placeholder="Note (optional): what you heard" maxlength="300"></div>`;
   } else if (it.answer) {
     const V = RV_VERDICT(it), role = k => (it.options.find(o => o.key === k) || {}).role;
-    const reveal = it.blind ? " · " + it.options.map(o => `${esc(o.label)} = ${o.role === "alt" ? "the benchmark's" : "the line before"}`).join(", ") : "";
-    foot = `<div class="m">You said: <b>${esc(V[it.answer.verdict])}</b>${it.answer.applied ? " · " + esc(it.answer.applied) : ""} · ${esc(it.answer.by || "")} · ${esc(whenT(it.answer.at))}${reveal}</div>${it.answer.note ? `<div class="note">“${esc(it.answer.note)}”</div>` : ""}`;
+    const here = RV.state === "open", reveal = it.blind && !here ? " · " + it.options.map(o => `${esc(o.label)} = ${o.role === "alt" ? "the benchmark's" : "the line before"}`).join(", ") : "";
+    foot = `<div class="m">You said: <b>${esc(V[it.answer.verdict])}</b>${it.answer.applied ? " · " + esc(it.answer.applied) : ""} · ${esc(it.answer.by || "")} · ${esc(whenT(it.answer.at))}${reveal}</div><div class="row acts"><button class="ghost sm" data-rvundo="${esc(it.id)}" title="Take this answer back: it goes back on the To check list">Undo</button></div>${it.answer.note ? `<div class="note">“${esc(it.answer.note)}”</div>` : ""}`;
   } else foot = `<div class="m">Closed: ${esc(it.closed || "")}</div>`;
-  return `<div class="req${it.state === "open" ? "" : " done"}">
+  return `<div class="req${it.state === "open" ? "" : " done"}" id="rv-${esc(it.id)}">
     <div class="t">“${esc(it.text)}”</div>
     <div class="m">${song}</div>
     <div class="m">${who} · ${esc(whenT(it.created))}</div>
@@ -2585,8 +2585,30 @@ function renderReviews() {
   $("#rvstats").innerHTML = st.length ? "So far: " + st.map(([w, s]) => `<b>${esc(w)}</b> right ${s.right}, wrong ${s.wrong}, no difference ${s.same}, both wrong ${s.neither}`).join(" · ") : "";
   $("#rvlist").innerHTML = d.items.length ? d.items.map(rvCard).join("") : `<div class="empty">${RV.state === "open" ? "Nothing to check. When ks or an agent moves a line, or asks about one, it shows up here." : "Nothing answered yet."}</div>`;
   document.querySelectorAll("#rvchips [data-rvs]").forEach(b => b.onclick = () => { RV.state = b.dataset.rvs; RV.data = null; stopReview(); loadReviews(); });
-  document.querySelectorAll("[data-rvplay]").forEach(b => b.onclick = () => { const [id, k] = b.dataset.rvplay.split(":"); playReview(d.items.find(x => x.id === id), k); });
-  document.querySelectorAll("[data-rvans]").forEach(b => b.onclick = () => { const [id, v] = b.dataset.rvans.split(":"); answerReview(d.items.find(x => x.id === id), v, b); });
+  rvBind(document);
+}
+function rvBind(el) {
+  const d = RV.data;
+  el.querySelectorAll("[data-rvundo]").forEach(b => b.onclick = () => undoReview(b.dataset.rvundo, b));
+  el.querySelectorAll("[data-rvplay]").forEach(b => b.onclick = () => { const [id, k] = b.dataset.rvplay.split(":"); playReview(d.items.find(x => x.id === id), k); });
+  el.querySelectorAll("[data-rvans]").forEach(b => b.onclick = () => { const [id, v] = b.dataset.rvans.split(":"); answerReview(d.items.find(x => x.id === id), v, b); });
+}
+// an answered card stays where it is (with Undo) until the list is opened again: nothing slides under the finger
+function rvSwap(it, open) {
+  RV.data.items = RV.data.items.map(x => x.id === it.id ? it : x); RV.data.open = open;
+  $("#revbadge").textContent = open || ""; const n = $("#rvchips [data-rvs=open] b"); if (n) n.textContent = open;
+  const el = document.getElementById("rv-" + it.id); if (!el) return null;
+  const h = el.offsetHeight; el.outerHTML = rvCard(it);
+  const now = document.getElementById("rv-" + it.id); now.style.boxSizing = "border-box"; now.style.minHeight = h + "px"; rvBind(now); return now;
+}
+async function undoReview(id, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/reviews/${id}/undo`, {method: "POST", body: "{}"});
+    toast("Answer taken back"); stopReview();
+    if (RV.state !== "open") { RV.data = null; loadReviews(); return; }
+    rvSwap(r.item, r.open); const n = $(`#rvnote-${id}`); if (n && r.note) n.value = r.note;
+  } catch (e) { btn.disabled = false; toast(e.message); }
 }
 function stopReview() {
   cancelAnimationFrame(RV.raf); RV.play = null;
@@ -2624,8 +2646,8 @@ async function answerReview(it, verdict, btn) {
   btn.disabled = true;
   try {
     const r = await api(`/api/reviews/${it.id}/answer`, {method: "POST", body: JSON.stringify({verdict, note, apply: true})});
-    toast(r.item.answer.applied ? `Saved: ${r.item.answer.applied} (Undo on the song's page puts it back)` : "Saved");
-    stopReview(); RV.data = null; loadReviews();
+    toast(r.item.answer.applied ? `Saved: ${r.item.answer.applied}` : "Saved");
+    stopReview(); rvSwap(r.item, r.open);
   } catch (e) { btn.disabled = false; toast(e.message); }
 }
 
