@@ -49,6 +49,26 @@ class UnsungLines(unittest.TestCase):
         self.assertIn("drop_unsung(synced, hand_romaji)", src)
 
 
+class LanguageGate(unittest.TestCase):
+    """Which Latin-script lyrics are taken for English without listening (pipeline.py ENGLISH_MIN)."""
+    ENGLISH = "I want to walk with you in the rain and never let it go, this is all that we are and all I know"
+    OTHERS = {"de": "ich geh heute in die stadt, so war das immer schon, was will man mehr, mein freund kommt auch und wir singen laut",
+              "nl": "ik loop door de stad in de regen, was het maar zomer, dan zaten we samen op het strand en dronken we wijn",
+              "fr": "on marche dans la ville, tu me dis que demain il fera beau, on ira voir la mer et danser sous la pluie",
+              "es": "camino por la ciudad, me dices que mañana no va a llover, iremos juntos a ver el mar y bailar en la calle"}
+
+    def test_words_shared_with_english_dont_make_it_english(self):
+        src = open(os.path.join(_env.REPO, "pipeline.py"), encoding="utf-8").read()
+        ns = {"re": re}
+        for name in ("EN = ", "SHARED = ", "ENGLISH_MIN = ", "_clearly_en = "):
+            i = src.index("\n" + name) + 1
+            exec(re.match(r"(?s).*?\n(?=\S)", src[i:]).group(0), ns)
+        self.assertGreater(ns["_clearly_en"](self.ENGLISH), 2 * ns["ENGLISH_MIN"])
+        for k, x in self.OTHERS.items():
+            self.assertLess(ns["_clearly_en"](x), ns["ENGLISH_MIN"], k)
+        self.assertIn("_clearly_en(_txt) < ENGLISH_MIN", src)
+
+
 class Brackets(unittest.TestCase):
     LINES = ["（你好你好）我们", "(你好)我们", "我(你好)", "「你好」他们", "Hey (你好)"]
 

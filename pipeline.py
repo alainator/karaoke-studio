@@ -524,7 +524,14 @@ AUDIO_ID = [os.path.basename(vocals), os.path.getsize(vocals), int(os.path.getmt
 SUNG = None  # the language Whisper hears in the singing (set when the lyrics' script leaves it open)
 _txt = " ".join(t for _, t in synced)
 _accented = sum(1 for c in _txt if c.isalpha() and not c.isascii()) / max(1, sum(c.isalpha() for c in _txt))
-if SCRIPT == "zh" or SCRIPT in SCRIPTS or (SCRIPT == "latin" and (_en(_txt) < 0.05 or _accented > 0.03)):
+# Taken for English without listening only when enough words are clearly English. German, Dutch, French, Spanish or Italian
+# lyrics share short words with it ("in", "so", "was", "me"): thirteen such songs went for English, so Whisper wrote
+# nonsense for them and most of their lines were marked. Measured 2026-12-21 on 524 songs: English lyrics have 8 % or
+# more clearly English words, the others 3 % or less (but for songs that mix the two).
+SHARED = set("i me is in it all be we was on so can will for".split())
+ENGLISH_MIN = 0.06
+_clearly_en = lambda x: (lambda t: sum(w in EN and w not in SHARED for w in t) / len(t) if t else 0.0)(re.findall(r"[a-z']+", x.lower()))
+if SCRIPT == "zh" or SCRIPT in SCRIPTS or (SCRIPT == "latin" and (_clearly_en(_txt) < ENGLISH_MIN or _accented > 0.03)):
     # which language is actually sung? (the lyrics' letters can't tell Spanish from Portuguese, or Mandarin from Cantonese)
     # Only the languages the script allows are compared (Greek letters can't be Hindi; Chinese characters are Mandarin
     # or Cantonese), over three 30 s stretches of the song: one stretch alone can be instrumental or misheard.
