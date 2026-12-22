@@ -1209,7 +1209,7 @@ try { rippleDefault = localStorage.getItem("ks-ripple") === "1"; } catch (e) {}
 async function initEditor(id, j) {
   let d; try { d = await api(`/api/jobs/${id}/lines`); } catch (e) { $("#editor").textContent = e.message; return; }
   if (currentJob !== id) return;
-  ed = {id, j, lines: d.lines, cast: d.cast || [], shown: d.orig_shown || {}, ripple: rippleDefault, sel: null, dirty: false, spec: lsFlag("ks-spec", false), snap: lsFlag("ks-snap", true), onsets: null, specImg: null, canReset: d.can_reset, skipped: d.skipped || [], view: {span: 12, start: 0}, peaks: null};
+  ed = {id, j, lines: d.lines, cast: d.cast || [], shown: d.orig_shown || {}, ripple: rippleDefault, sel: null, dirty: false, spec: lsFlag("ks-spec", false), snap: lsFlag("ks-snap", true), fit: lsFlag("ks-fit", true), onsets: null, specImg: null, canReset: d.can_reset, skipped: d.skipped || [], view: {span: 12, start: 0}, peaks: null};
   loadHistory(id);
   api(`/api/jobs/${id}/peaks`).then(p => { if (ed && ed.id === id) { ed.peaks = p; drawWave(); } }).catch(() => {});
   api(`/api/jobs/${id}/onsets`).then(o => { if (ed && ed.id === id) { ed.onsets = o.onsets; drawWave(); } }).catch(() => {});
@@ -1618,10 +1618,12 @@ function renderEditor() {
       <button class="ghost ${ed.spec ? "on" : ""}" id="specbtn" style="padding:5px 10px;font-size:13px" title="Show the vocals as a spectrogram: voices are bright stripes, so syllable starts and held notes are easy to see">Spectrogram</button>
       <button class="ghost ${ed.snap ? "on" : ""}" id="snapbtn" style="padding:5px 10px;font-size:13px" title="Line starts click onto vocal onsets (the green ticks) when you drag or tap S; hold Alt while dragging to place freely">Snap</button>
       <button class="ghost ${ed.loop ? "on" : ""}" id="loopbtn" style="padding:5px 10px;font-size:13px" title="Repeat the selected line while you adjust it (L)">⟲ Loop line</button>
+      <button class="ghost" id="fitbtn" style="padding:5px 10px;font-size:13px" title="Listen to the selected line and put each word where it's sung. The line keeps its start and end.">Fit words</button>
       <button class="ib" id="zout" title="Zoom out">−</button><button class="ib" id="zin" title="Zoom in">+</button></span></div>
       <canvas id="wave" style="height:${(ed.lines.some(l => l.backing) ? 176 : 150) + (ed.lines.some(l => l.syl) ? 26 : 0)}px"></canvas></div>
     ${fixBox()}
     <div class="edbar">${ed.lines.some(l => l.weak) ? `<button class="ghost" id="nextweak" title="Select the next line the aligner is unsure about and play from just before it">⚠ Next line to check (${ed.lines.filter(l => l.weak).length})</button>` : ""}<label class="ripple" title="When you move a line (S, arrows, −/+, ⏱, typing a time, dragging its block), every later line moves by the same amount: one fix repairs a whole section that's off"><input type="checkbox" id="ripple" ${ed.ripple ? "checked" : ""}> Move the lines after it too</label>
+      <label class="ripple" title="When you save, the studio listens to the lines you moved or stretched and puts their words where they're sung. The line keeps the start and end you gave it, and words you timed yourself stay as they are."><input type="checkbox" id="fitsave" ${ed.fit ? "checked" : ""}> Words follow the singing</label>
       <span class="hint" id="sylhint" title="A held or stretched syllable: the word lights up piece by piece, the pieces joined (the | never shows). Drag the pieces in the timeline's bottom lane; stretch the last one to the end of its note.">Type <kbd>|</kbd> inside a word to time its syllables: tra|ge|dies</span>
       <input id="newline" placeholder="Missing line? Type it, play to where it's sung, then Add"><button class="ghost" id="addline">Add at playback time</button>
       ${ed.skipped.map((s, i) => `<button class="chip" data-sk="${i}" title="Not sung in this video according to the aligner">+ ${esc(s)}</button>`).join("")}</div>
@@ -1674,6 +1676,18 @@ function renderEditor() {
     ed.sel = i; renderEditor(); keepVisible(i);
     if (ed.lines[i].why) toast("Line " + (i + 1) + ": " + ed.lines[i].why, 6000);
     const v = $("#pv"); v.currentTime = Math.max(0, ed.lines[i].words[0][0] + curOff() - 1.5); v.play();
+  };
+  $("#fitsave").onchange = e => { ed.fit = e.target.checked; try { localStorage.setItem("ks-fit", ed.fit ? "1" : "0"); } catch (x) {} };
+  $("#fitbtn").onclick = async () => {
+    const l = ed.lines[ed.sel], id = ed.id; if (!l) return toast("Select a line first");
+    const was = JSON.stringify(l.words); $("#fitbtn").disabled = true; $("#fitbtn").textContent = "Listening…";
+    try {
+      const r = await api(`/api/jobs/${id}/fit`, {method: "POST", body: JSON.stringify({words: l.words})});
+      if (!ed || ed.id !== id || !ed.lines.includes(l) || JSON.stringify(l.words) !== was) return;  // changed meanwhile
+      if (r.words) { l.words = r.words; ed.changed(); toast("Words moved to where they're sung: play the line, then Save"); }
+      else toast(r.sure && r.most < 0.15 ? "The words already sit on the singing" : "Not sure where these words are sung, so nothing changed");
+    } catch (e) { toast(e.message); }
+    finally { const b = $("#fitbtn"); if (b) { b.disabled = false; b.textContent = "Fit words"; } }
   };
   $("#ripple").onchange = e => { ed.ripple = e.target.checked; try { localStorage.setItem("ks-ripple", ed.ripple ? "1" : "0"); } catch (x) {} };
   // painting a shared line: press on a word and drag across others; each gets the brush's singer
@@ -1851,12 +1865,19 @@ function renderEditor() {
   $("#newline").onkeydown = e => { if (e.key === "Enter") add(e.target.value); };
   document.querySelectorAll("[data-sk]").forEach(c => c.onclick = () => { $("#newline").value = ed.skipped[+c.dataset.sk]; $("#newline").focus(); });
   if ($("#edsave")) $("#edsave").onclick = async () => {
-    $("#edsave").disabled = true;
+    const id = ed.id, sent = JSON.stringify(ed.lines);
+    $("#edsave").disabled = true; $("#edsave").textContent = ed.fit ? "Saving, listening…" : "Saving…";
     try {
-      await api(`/api/jobs/${ed.id}/lines`, {method: "POST", body: JSON.stringify({lines: ed.lines, cast: ed.cast})});
-      ed.dirty = false; ed.canReset = true; reloadLyrics(); renderEditor(); loadHistory(ed.id); toast("Saved: the preview shows your changes");
-      if (ed.j.published) renderPublish(ed.id, {...ed.j, unpublished_changes: true});
-    } catch (e) { toast(e.message); $("#edsave").disabled = false; }
+      const r = await api(`/api/jobs/${id}/lines`, {method: "POST", body: JSON.stringify({lines: ed.lines, cast: ed.cast, fit: !!ed.fit})});
+      if (!ed || ed.id !== id) return;
+      const f = r.fit || {}, k = (f.lines || []).length, newer = JSON.stringify(ed.lines) !== sent;
+      if (k && !newer) ed.lines = (await api(`/api/jobs/${id}/lines`)).lines;  // with the words where they're sung
+      ed.dirty = newer; ed.canReset = true; reloadLyrics(); renderEditor(); loadHistory(id);
+      toast(newer ? "Saved. What you changed while it was saving isn't in there yet: Save again"
+        : k ? `Saved. The words in ${k} moved line${k > 1 ? "s" : ""} now follow the singing`
+        : f.error ? "Saved. The studio couldn't listen to the moved lines just now, so their words keep their old spacing" : "Saved: the preview shows your changes");
+      if (ed.j.published) renderPublish(id, {...ed.j, unpublished_changes: true});
+    } catch (e) { toast(e.message); if ($("#edsave")) { $("#edsave").disabled = false; $("#edsave").textContent = "Save"; } }
   };
   const parseTT = v => { v = String(v || "").trim(); if (!v) return null; const p = v.split(":").map(Number); if (p.some(isNaN)) return NaN; return p.length === 2 ? p[0] * 60 + p[1] : p[0]; };
   if ($("#trimbtn")) $("#trimbtn").onclick = () => { if (ed.dirty) return toast("Save your edits first"); ed.trim = !ed.trim; ed.paste = false; ed.ai = null; renderEditor(); };

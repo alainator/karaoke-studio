@@ -15,6 +15,9 @@ What an agent may do is set by its key (made on the Studio's Agents tab); withou
   ks heard SONG --line N | --at T [--span S]   what the transcription heard around there
   ks look SONG --line N | --at T [--span S] [--align]   picture: vocals spectrogram, melody, line blocks, heard words
                                           (PNG); --align adds where the aligner puts line N's words
+  ks fit SONG                             do the words light up when they're sung? Lists the lines where a person would hear that
+                                          they don't (nothing is changed). The best check there is of a line's timing
+  ks fit SONG N [N ...] [--dry]           put the words of these lines on the singing; the lines keep their start and end
   ks align SONG N [--json] | ks align SONG --window START END   where the forced aligner puts line N when it hears it
                                           together with the line before (or every line in a stretch): its start vs
                                           now, per word; nothing is saved
@@ -31,6 +34,8 @@ What an agent may do is set by its key (made on the Studio's Agents tab); withou
                                           ks import IMPORT-ID [--make] shows (and makes) an import again
 
   editing (times are video times, as shown: m:ss.cc or seconds; N is the line number from ks show):
+  (move, stretch, copy, add, unskip and text: the Studio then listens to the line and puts its words where they're sung, when
+  it's sure; --as-is keeps the words as they are)
   ks move SONG N (+0.8 | -1.2 | --to 1:23.40) [--ripple]   move a line (with --ripple, every later line too)
   ks stretch SONG N [--start T] [--end T]  new start and/or end; the words keep their proportions
   ks word SONG N W [--start T] [--end T]  one word's timing (e.g. a held last note), the rest of the line as is;
@@ -275,6 +280,9 @@ def line_no(lines, n):
 
 
 # ---------------- editing: read, change, save (the studio keeps the undo copy and refuses if it changed meanwhile) ----------------
+AS_IS = [False]   # --as-is: keep the words exactly as given (else the Studio puts a moved line's words on the singing)
+
+
 def edit(job, change, what):
     jid = job["id"]
     before_edit = call(f"/api/jobs/{jid}")["edited"]
@@ -285,8 +293,17 @@ def edit(job, change, what):
     if json.dumps(lines) == json.dumps(old):
         print("nothing changed")
         return
-    call(f"/api/jobs/{jid}/lines", {"lines": lines, "cast": cast, "what": what, "if_edited": before_edit})
+    r = call(f"/api/jobs/{jid}/lines", {"lines": lines, "cast": cast, "what": what, "if_edited": before_edit,
+                                        **({} if AS_IS[0] else {"fit": True})}, timeout=300)
     print(msg or what)
+    fit = (r.get("fit") if isinstance(r, dict) else None) or {}
+    for x in fit.get("lines") or []:
+        print(f"  line {x['line']}: its words are on the singing now (up to {x['most']:.1f} s"
+              + (f"; the line starts {abs(x['shift']):.2f} s {'later' if x['shift'] > 0 else 'earlier'}" if abs(x["shift"]) >= 0.05 else "")
+              + f"; score {x['score']:.2f})")
+    if fit.get("unsure"):
+        print(f"  {fit['unsure']} moved line{'s' if fit['unsure'] != 1 else ''}: not sure where the words are sung, so they keep their old "
+              "spacing (check them: ks look, then ks word)")
     after_save(job, lines)
 
 
@@ -587,6 +604,40 @@ LOOK_ROWS = {
                "dashed: the boundary (where the aligner starts the line; a thin violet line where it ends the line before)",
     "heard": "green: words Whisper heard at those times",
 }
+
+
+def cmd_fit(a):
+    """Do the words sit on the singing? With line numbers: put those lines' words there (the lines keep their start and
+    end). Without: check every line and list the ones a person would hear as off; nothing is changed."""
+    job = resolve(a.song)
+    r = call(f"/api/jobs/{job['id']}/agent/words?lines=" + urllib.parse.quote(",".join(a.n) if a.n else "all"), timeout=300)
+    off = [x for x in r["lines"] if x["off"]]
+    shown = float(call(f"/api/jobs/{job['id']}").get("offset") or 0)   # (times as ks show prints them)
+    if not a.n:
+        for x in off:
+            w = max((y for y in x["words"][1:] if y["heard"] is not None and y["agree"] >= 2), key=lambda y: abs(y["heard"] - y["now"]), default=None)
+            print(f"{x['line']:3}  the line {x['shift']:+.2f} s, worst word {x['most']:.2f} s" + (f" (word {x['words'].index(w) + 1}: lights at {fmt(w['now'] + shown)}, sung at {fmt(w['heard'] + shown)})" if w else "")
+                  + f"  score {x['score']:.2f}" + ("" if x["fit"] else "  (it isn't sure where all the words go: look first)"))
+        unsure = sum(1 for x in r["lines"] if not x["sure"])
+        print(f"{len(off)} of {len(r['lines'])} lines have words a person would hear as off; {unsure} it can't tell"
+              + (f"; no time for the last {r['of'] - len(r['lines'])}" if r["of"] > len(r["lines"]) else "") + ". Fix them with ks fit SONG N ...")
+        return
+    todo = {x["line"]: x["fit"] for x in r["lines"] if x["fit"]}
+    for x in r["lines"]:
+        print(f"line {x['line']}  score {x['score']:.2f}" + ("" if x["sure"] else "  (not sure)"))
+        for k, y in enumerate(x["words"]):
+            to = x["fit"][k][0] if x["fit"] else y["now"]
+            print(f"   {y['word'][:16]:16} lights {fmt(y['now'] + shown)}  heard {fmt(y['heard'] + shown) if y['heard'] is not None else '   -   '}  ({y['score'] or 0:.2f})" + (f"  -> {fmt(to + shown)}" if abs(to - y["now"]) >= 0.05 else ""))
+    if not todo or a.dry:
+        print("nothing changed" + (" (--dry)" if todo else ": the words are there already, or it isn't sure"))
+        return
+
+    def ch(lines, off_):
+        for n, w in todo.items():
+            lines[n - 1]["words"], lines[n - 1]["weak"], lines[n - 1]["why"] = w, False, None
+        return f"words of line{'s' if len(todo) != 1 else ''} {', '.join(map(str, todo))} put on the singing"
+    AS_IS[0] = True
+    edit(job, ch, f"words of line{'s' if len(todo) != 1 else ''} {', '.join(map(str, todo))} put on the singing")
 
 
 def cmd_look(a):
@@ -1499,6 +1550,8 @@ def main():
             s.add_argument("--align", action="store_true", help="also where the aligner puts line N's words (ks align)")
     s = sub.add_parser("align"); s.add_argument("song"); s.add_argument("n", nargs="?")
     s.add_argument("--window", nargs=2, metavar=("START", "END")); s.add_argument("--json", action="store_true"); s.set_defaults(f=cmd_align)
+    s = sub.add_parser("fit"); s.add_argument("song"); s.add_argument("n", nargs="*"); s.add_argument("--dry", action="store_true")
+    s.set_defaults(f=cmd_fit)
     s = sub.add_parser("log"); s.add_argument("song"); s.add_argument("-n", type=int, default=40); s.set_defaults(f=cmd_log)
     s = sub.add_parser("search"); s.add_argument("query"); s.set_defaults(f=cmd_search)
     s = sub.add_parser("make"); s.add_argument("--yt", required=True); s.add_argument("--lyrics", required=True)
@@ -1563,7 +1616,10 @@ def main():
                               ("undo-remake", "undo-remake", "lyrics put back as before the remake"),
                               ("retry", "retry", "queued again"), ("delete", "DELETE", "deleted from the studio")):
         s = sub.add_parser(name); s.add_argument("song"); s.set_defaults(f=cmd_simple(path, label=label))
+    for name in ("move", "stretch", "copy", "add", "unskip", "text"):
+        sub.choices[name].add_argument("--as-is", action="store_true", help="keep the words as they are, don't put them on the singing")
     a = ap.parse_args()
+    AS_IS[0] = getattr(a, "as_is", False) or a.cmd in ("word", "syllables")   # (words timed by hand stay)
     if a.cmd == "note":  # ks note SONG N [N ...] "text": the text is the last argument unless --clear
         a.text = None if a.clear else (a.n.pop() if len(a.n) > 1 else None)
         if not a.n or not all(re.fullmatch(r"\d+", n) for n in a.n):

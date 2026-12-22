@@ -84,6 +84,7 @@ ROUTES = [
     (("POST",), r"/api/library/remove", "publish"),           # (deleting the studio song too: delete as well)
     (("POST",), r"/api/library/refresh", "publish"),
     (("POST",), J + r"/agent/alt-lyrics", "read"),          # (scores lyrics against the song; nothing saved)
+    (("POST",), J + r"/fit", "read"),                       # (where a line's words are sung; nothing saved)
     (("POST",), r"/api/agent/romaji", "read"),              # (romanizes text; nothing saved)
 ]
 _ROUTES = [(set(m), re.compile(p + r"/?$"), s) for m, p, s in ROUTES]

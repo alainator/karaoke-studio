@@ -224,10 +224,44 @@ def confidences(model, device, dictionary, audio, words):
     return out
 
 
+def spots(model, device, dictionary, audio, a, b, keys):
+    """Word fit (wordfit.py): where these words (letters only, in this order) are inside audio seconds [a, b]:
+    [start, end, score] per word, None for one without letters; None when they can't fit in there. A star at both ends
+    takes whatever isn't these words."""
+    import torch
+    import torchaudio.functional as F
+    a = max(0.0, a)
+    clip = audio[int(a * SR):int(b * SR)]
+    toks = [[dictionary[c] for c in k if c in dictionary] for k in keys]
+    use = [i for i, t in enumerate(toks) if t]
+    if not use or len(clip) < SR // 4:
+        return None
+    with torch.inference_mode():
+        em, _ = model(torch.from_numpy(clip.copy()).unsqueeze(0).to(device))
+    em = em[0].float().cpu()
+    star = em.shape[1]
+    em = torch.cat([em, torch.zeros((em.shape[0], 1))], dim=1)
+    flat = [star] + [t for i in use for t in toks[i]] + [star]
+    try:
+        al, sc = F.forced_align(em.unsqueeze(0), torch.tensor([flat], dtype=torch.int32), blank=0)
+    except Exception:
+        return None
+    parts = F.merge_tokens(al[0], sc[0].exp())
+    if len(parts) != len(flat):
+        return None
+    step, k, out = len(clip) / SR / em.shape[0], 1, [None] * len(keys)
+    for i in use:
+        p = parts[k:k + len(toks[i])]
+        k += len(toks[i])
+        out[i] = [round(a + p[0].start * step, 3), round(a + p[-1].end * step, 3), round(sum(float(x.score) for x in p) / len(p), 4)]
+    return out
+
+
 def serve(device, keep_alive=KEEP_ALIVE):
     """The aligner process: requests on stdin (a JSON line {"n": bytes, "words": [[key, r0, r1, line]...]} then n bytes of
-    float32 audio), one JSON line answer each ({"conf": [...]} or {"error": "..."}). Exits on EOF or after keep_alive
-    seconds without a request."""
+    float32 audio), one JSON line answer each ({"conf": [...]} or {"error": "..."}). With "hear": [[a, b, [key...]]...]
+    in place of "words": where those words are in each stretch ({"spots": [...]}, see spots()). Exits on EOF or after
+    keep_alive seconds without a request."""
     try:
         os.nice(10)
     except OSError:
@@ -254,8 +288,12 @@ def serve(device, keep_alive=KEEP_ALIVE):
             raw = inp.read(int(req["n"]))
             audio = np.frombuffer(raw, dtype=np.float32)
             t = time.time()
-            conf = confidences(model, device, dictionary, audio, req["words"])
-            ans = {"conf": [round(c, 4) for c in conf], "secs": round(time.time() - t, 2)}
+            if "hear" in req:
+                ans = {"spots": [spots(model, device, dictionary, audio, a, b, keys) for a, b, keys in req["hear"]],
+                       "secs": round(time.time() - t, 2)}
+            else:
+                conf = confidences(model, device, dictionary, audio, req["words"])
+                ans = {"conf": [round(c, 4) for c in conf], "secs": round(time.time() - t, 2)}
         except Exception as e:  # (never the audio or the words: only what went wrong)
             ans = {"error": f"{type(e).__name__}: {str(e)[:160]}"}
         raw = audio = None
@@ -300,9 +338,16 @@ class Worker:
 
     def ask(self, audio, words, timeout=900):
         """words: [(key, r0, r1, line)] -> confidences. Raises when the process is gone or fails."""
+        return self._request(audio, {"words": [list(w) for w in words]}, timeout)["conf"]
+
+    def hear(self, audio, stretches, timeout=300):
+        """stretches: [(from, to, [key per word])] -> spots() for each. Raises when the process is gone or fails."""
+        return self._request(audio, {"hear": [[a, b, list(k)] for a, b, k in stretches]}, timeout)["spots"]
+
+    def _request(self, audio, req, timeout):
         raw = audio.astype("float32").tobytes()
         try:
-            self.p.stdin.write((json.dumps({"n": len(raw), "words": [list(w) for w in words]}) + "\n").encode())
+            self.p.stdin.write((json.dumps(dict(req, n=len(raw))) + "\n").encode())
             self.p.stdin.write(raw)
             self.p.stdin.flush()
         except (BrokenPipeError, OSError):
@@ -315,7 +360,7 @@ class Worker:
             raise RuntimeError("the aligner didn't answer")
         if "error" in ans:
             raise RuntimeError("the aligner failed: " + ans["error"])
-        return ans["conf"]
+        return ans
 
     def stop(self):
         try:

@@ -43,6 +43,7 @@ import videocheck as VC  # noqa: E402
 import autopick  # noqa: E402
 import songlinks as SL  # noqa: E402
 import wordscore  # noqa: E402
+import wordfit  # noqa: E402
 import syllables  # noqa: E402
 import reviews  # noqa: E402
 
@@ -1090,11 +1091,192 @@ def _edited(jid, job, actor, what):
     log.info("edit %s by %s (%s): %s", jid, actor["name"], actor["kind"], what)
 
 
+# ---- word fit (wordfit.py): the words of a moved line go back on the singing ----
+FIT_KEEP = 180.0      # seconds the aligner stays loaded after a save (the next one is quick)
+FIT_LINES = 80        # at most this many lines in one save (a ripple move shifts them all)
+FIT_SECS = 25.0       # ... and about this long (on the CPU); the lines after that keep their words
+FIT_LOCK = threading.Lock()
+_fitter = [None]      # the aligner process (wordscore.Worker), one for the whole app
+
+
+def fit_device():
+    """Where the word fit listens: the GPU while no song is being made here or waits for the card, else the CPU."""
+    try:
+        if C.USE_LOCAL_GPU and slots["local"] is None and not any(j["status"] == "queued" for j in job_index()) \
+                and gpu_free_mib() >= ALIGN_GPU_MIB:
+            return pitchmod._gpu_device()
+    except Exception:
+        pass
+    return "cpu"
+
+
+def fit_release():
+    """A song wants the card: an idle word-fit aligner on the GPU stops (one that's listening is done in a second)."""
+    if FIT_LOCK.acquire(blocking=False):
+        try:
+            w = _fitter[0]
+            if w is not None and w.device != "cpu":
+                _fitter[0] = None
+                w.stop()
+        finally:
+            FIT_LOCK.release()
+
+
+def _fit_hear(audio, stretches):
+    """wordscore.Worker.hear, with one process kept between saves (call under FIT_LOCK)."""
+    dev = fit_device()
+    w = _fitter[0]
+    if w is not None and (not w.alive() or w.device != dev):
+        _fitter[0] = None
+        w.stop()
+    for again in (False, True):
+        if _fitter[0] is None:
+            _fitter[0] = wordscore.Worker([sys.executable, "-I", os.path.join(HERE, "wordscore.py"), "serve"], dev, FIT_KEEP)
+        try:
+            return _fitter[0].hear(audio, stretches)
+        except RuntimeError:   # it ended after its keep-alive just now: once more with a new one
+            _fitter[0] = None
+            if again:
+                raise
+
+
+def fit_listen(jid, job, lines):
+    """Hear these lines (lists of [start, end, word], song time) where they are: (per line the consensus per word, in
+    song time, or None when there was no time left, loud(a, b) -> share of voice in a stretch, in song time)."""
+    import numpy as np
+    from romanize import sound_key
+    off = float(job.get("offset") or 0.0)
+    audio = wordscore.decode_file(job_path(jid, "vocals.m4a"))
+    sr = wordscore.SR
+    level = np.sqrt(np.convolve(audio.astype(np.float64) ** 2, np.ones(sr // 20) / (sr // 20), "same"))[::sr // 100]
+    floor = 0.12 * float(np.percentile(level, 90)) if len(level) else 0.0
+
+    def loud(a, b):
+        x = level[max(0, int((a + off) * 100)):max(1, int((b + off) * 100))]
+        return float((x > floor).mean()) if len(x) else 0.0
+    out, t0 = [], time.time()
+    with FIT_LOCK:
+        for k in range(0, len(lines), 8):
+            if k and time.time() - t0 > FIT_SECS:
+                out += [None] * (len(lines) - len(out))
+                break
+            part = lines[k:k + 8]
+            ask = [(a, b, [sound_key(w[2]) for w in ws]) for ws in part
+                   for a, b in wordfit.windows([[w[0] + off, w[1] + off, w[2]] for w in ws], len(audio) / sr)]
+            got = _fit_hear(audio, ask)
+            n = len(wordfit.WINDOWS)
+            for i in range(len(part)):
+                sp = wordfit.consensus(got[i * n:(i + 1) * n]) or [None] * len(part[i])
+                out.append([x and (x[0] - off, x[1] - off, x[2], x[3]) for x in sp])
+    return out, loud
+
+
+def fit_words(jid, job, old, new, actor):
+    """The words of new's lines that were moved, stretched, copied or typed in since old: each on the singing where it's
+    sure (new is changed in place). -> {"lines": [{"line", "most", "shift", "score"}], "unsure": how many stayed as they
+    were because it isn't sure, "late": how many it had no time for}. A person's line keeps its start and end."""
+    todo = [i for i in wordfit.to_fit(old, new)]
+    rep = {"lines": [], "unsure": 0, "late": max(0, len(todo) - FIT_LINES)}
+    todo = todo[:FIT_LINES]
+    if not todo or not os.path.isfile(job_path(jid, "vocals.m4a")):
+        return rep
+    heard, loud = fit_listen(jid, job, [new[i]["words"] for i in todo])
+    free, lang = actor.get("kind") in ("agent", "ks"), (job.get("result") or {}).get("lang")
+    for i, sp in zip(todo, heard):
+        if sp is None:
+            rep["late"] += 1
+            continue
+        w = new[i]["words"]
+        r, f = wordfit.report(w, sp), wordfit.fit(w, sp, free, loud, lang)
+        if f is None:
+            rep["unsure"] += not r["sure"]
+            continue
+        rep["lines"].append({"line": i + 1, "most": round(max(abs(a[0] - b[0]) for a, b in zip(w, f)), 2),
+                             "shift": round(f[0][0] - w[0][0], 2), "score": r["score"]})
+        new[i]["words"] = f
+        if new[i].get("syl"):   # pieces of a word follow it
+            new[i]["syl"] = [syllables.fit(x, p) if p else None for x, p in zip(f, new[i]["syl"])]
+    return rep
+
+
+def fit_look(jid, job, lines, picks):
+    """How the words of these lines (0-based) sit against the singing, and where they'd go: nothing is saved."""
+    ws = [lines[i]["words"] for i in picks]
+    heard, loud = fit_listen(jid, job, ws)
+    lang, out = (job.get("result") or {}).get("lang"), []
+    for i, w, sp in zip(picks, ws, heard):
+        if sp is None:
+            break
+        out.append(dict(wordfit.report(w, sp), line=i + 1, words=[{"word": x[2], "now": x[0], "heard": s and round(s[0], 2),
+                        "score": s and round(s[2], 2), "agree": s[3] if s else 0} for x, s in zip(w, sp)],
+                        fit=wordfit.fit(w, sp, False, loud, lang)))
+    return out
+
+
+@app.post("/api/jobs/{jid}/fit")
+async def fit_line(jid: str, req: Request):
+    """The editor's "Fit words": {"words": [[start, end, word]...]} of one line as it is on the page -> {"words": the same
+    words on the singing, or null (it isn't sure, or they are there already), "sure", "score", "most", "shift"}. Nothing
+    is saved; the line keeps its start and end."""
+    check_origin(req)
+    job = _done(jid)
+    b = await req.json()
+    ln = _valid_lines([{"words": b.get("words")}], (job.get("result") or {}).get("duration"))
+    if not os.path.isfile(job_path(jid, "vocals.m4a")):
+        raise HTTPException(404, "this song has no vocals track to listen to")
+    try:
+        r = (await asyncio.to_thread(fit_look, jid, job, ln, [0]))[0]
+    except Exception as e:
+        log.warning("word fit %s: %s", jid, e)
+        raise HTTPException(503, "couldn't listen just now; try again in a moment")
+    return {k: r[k] for k in ("sure", "score", "most", "shift")} | {"words": r["fit"]}
+
+
+@app.get("/api/jobs/{jid}/agent/words")
+async def agent_words(jid: str, lines: str = "all"):
+    """Do the words sit on the singing? lines: "all" or like "3,7-9" (1-based). Per line: sure, score, shift (the whole
+    line, + = sung later than it lights up), most (the worst word after the first), off (a person hears it: calibrated on
+    a person's answers, wordfit.py), its words (now, heard, score) and fit: where they'd go, or null. Nothing is saved."""
+    job = _done(jid)
+    ls = load_lines(job_path(jid, "words.json"))
+    try:
+        picks = [i for i in range(len(ls))] if lines == "all" else \
+            sorted({i for x in lines.split(",") if x.strip() for a, _, b in [x.partition("-")] for i in range(int(a) - 1, int(b or a))})
+    except ValueError:
+        raise HTTPException(400, "lines: all, or numbers like 3,7-9")
+    if any(not 0 <= i < len(ls) for i in picks):
+        raise HTTPException(400, f"lines go from 1 to {len(ls)}")
+    picks = [i for i in picks if not ls[i].get("backing") and ls[i].get("words")]
+    if not os.path.isfile(job_path(jid, "vocals.m4a")):
+        raise HTTPException(404, "this song has no vocals track to listen to")
+    try:
+        got = await asyncio.to_thread(fit_look, jid, job, ls, picks)
+    except Exception as e:
+        log.warning("word fit %s: %s", jid, e)
+        raise HTTPException(503, "couldn't listen just now; try again in a moment")
+    return {"lines": got, "of": len(picks), "edited": job.get("edited")}
+
+
 @app.post("/api/jobs/{jid}/lines")
 async def put_lines(jid: str, req: Request):
+    """Save a song's lines: {"lines", "cast"?, "what"?, "if_edited"?, "fit"?: true = listen to the lines that were moved,
+    stretched, copied or typed in, and put their words on the singing (wordfit.py)}."""
     check_origin(req)
     b = await req.json()
     actor = agents.actor_of(req)
+    fitted = None
+    if b.get("fit"):   # (seconds of listening: before the lock)
+        job = load(jid)
+        if job["status"] == "done" and os.path.exists(job_path(jid, "words.json")):
+            _check_edited(job, b)
+            new = _valid_lines(b.get("lines"), (job.get("result") or {}).get("duration"))
+            try:
+                fitted = await asyncio.to_thread(fit_words, jid, job, load_lines(job_path(jid, "words.json")), new, actor)
+                if fitted["lines"]:
+                    b = dict(b, lines=new)
+            except Exception as e:   # the edit counts more than the fit
+                log.warning("word fit %s: %s", jid, e)
+                fitted = {"lines": [], "unsure": 0, "late": 0, "error": "couldn't listen just now"}
     with lock:
         job = load(jid)
         if job["status"] != "done":
@@ -1119,12 +1301,15 @@ async def put_lines(jid: str, req: Request):
         if notes:
             _agent_refuse(actor, "notes", "changing notes")
         what = " ".join(str(b.get("what") or "").split())[:120] or agents.describe(old, lines)
+        if fitted and fitted["lines"]:
+            k = len(fitted["lines"])
+            what += f" (words re-timed in {k} line{'s' if k != 1 else ''})"
         _write_lines(jid, job, old, old_cast, lines, cast, actor, what)
     try:
         reviews.from_edit(jid, old, lines, actor, what)   # ks / an agent moved lines: a person checks them by ear
     except Exception as e:
         log.warning("review items for %s: %s", jid, e)
-    return {"lines": len(lines), "edited": job["edited"]}
+    return {"lines": len(lines), "edited": job["edited"], **({"fit": fitted} if fitted is not None else {})}
 
 
 def _write_lines(jid, job, old, old_cast, lines, cast, actor, what):
@@ -2847,6 +3032,7 @@ def schedule_once():
     queued = queued_jobs()
     if queued:
         WORDS.release_gpu()  # (words scoring never holds the card while a song waits for one)
+        fit_release()        # (nor does the word fit)
     if not queued or slots["local"] is not None:
         _GPU_OK["since"] = None   # (room is counted from when a waiting song can see it)
     local_why = None
