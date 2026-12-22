@@ -1726,10 +1726,9 @@ def _review_out(x):
     out = dict(x, artist=job.get("artist"), title=job.get("title"), offset=float(job.get("offset") or 0.0),
                video_v=round(job.get("video_v") or job.get("finished") or 0))
     if x["state"] == "open" or (x.get("answer") and x["answer"].get("applied")):
-        lines = _review_lines(x["job"]) or []
-        live = reviews.opt(x, x["live"])["words"]
-        i = reviews.find_line(lines, x["text"], live[0][0], near=0.05)
+        i = reviews.locate(x, _review_lines(x["job"]) or [])
         out["line"] = i + 1 if i is not None else None
+    out.pop("like", None)
     if x["blind"] and x["state"] == "open":   # nobody is told which timing is the benchmark's until it's answered
         out["options"] = [{k: v for k, v in o.items() if k != "role"} for o in x["options"]]
         out.pop("what", None)
@@ -1750,7 +1749,11 @@ def list_reviews(state: str = "open"):
 async def ask_review(req: Request):
     """Ask a person which timing is right for a line, without changing it: {"job", "line": N (as ks show numbers
     them) or "text" + "start", and the other timing: "words" [[start, end, text]...] (same words), "shift" seconds or
-    "to" (a new start; the line moves whole), "question"?, "kind": "ask" (default) or "bench" (shown blind)}."""
+    "to" (a new start; the line moves whole), "question"?, "kind": "ask" (default) or "bench" (shown blind)}.
+    "kind": "words" asks which words are sung instead: the line with other "words" (or none: it isn't sung), or, without
+    "line", "words" that are sung and missing ("like": N, the line they repeat, with its script and singer; "backing": true). "rough": true:
+    the word times are only a guess, the words are fitted to the singing once the person took them. "more": the same
+    missing line's other places, [words, ...]: one answer for all."""
     check_origin(req)
     b = await req.json()
     actor = agents.actor_of(req)
@@ -1759,9 +1762,25 @@ async def ask_review(req: Request):
     lines = _review_lines(jid)
     if lines is None:
         raise HTTPException(400, "finish making it first")
-    if isinstance(b.get("line"), int):
-        if not 1 <= b["line"] <= len(lines):
+    dur = (job.get("result") or {}).get("duration") or 3600
+    for k in ("line", "like"):
+        if isinstance(b.get(k), int) and not 1 <= b[k] <= len(lines):
             raise HTTPException(400, f"line 1-{len(lines)}")
+    if b.get("kind") == "words":
+        try:
+            alt, *more = [[[float(w[0]), float(w[1]), " ".join(str(w[2]).split())] for w in ws or []] for ws in [b.get("words"), *(b.get("more") or [])]]
+        except (TypeError, ValueError, IndexError):
+            raise HTTPException(400, "words: [[start, end, text]...]")
+        if any(not (0 <= w[0] <= w[1] <= dur + 60) or not w[2] for ws in [alt, *more] for w in ws) or not all(more):
+            raise HTTPException(400, "the words are outside the song, or empty")
+        try:
+            it = reviews.ask_words(jid, lines[b["line"] - 1] if isinstance(b.get("line"), int) else None, alt, actor, b.get("question"),
+                                   str(b.get("what") or "")[:160] or None, like=lines[b["like"] - 1] if isinstance(b.get("like"), int) else {"backing": True} if b.get("backing") else None,
+                                   rough=bool(b.get("rough")), more=more)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return {"id": it["id"], "open": reviews.open_count()}
+    if isinstance(b.get("line"), int):
         i = b["line"] - 1
     else:
         try:
@@ -1787,7 +1806,6 @@ async def ask_review(req: Request):
         alt = [[round(w[0] + d, 3), round(w[1] + d, 3), w[2]] for w in cur]
     else:
         raise HTTPException(400, "give the other timing: words, shift or to")
-    dur = (job.get("result") or {}).get("duration") or 3600
     if any(not (0 <= w[0] <= w[1] <= dur + 60) for w in alt):
         raise HTTPException(400, "the other timing is outside the song")
     kind = b.get("kind") if b.get("kind") in ("ask", "bench") else "ask"
@@ -1818,7 +1836,23 @@ async def answer_review(rid: str, req: Request):
     if x["state"] != "open":
         raise HTTPException(409, "already answered or closed")
     applied = before = None
-    if b.get("apply", True) and (v == "neither" or (v in ("a", "b") and v != x["live"])):
+    if x["kind"] == "words":
+        if v == "same":
+            raise HTTPException(400, "verdict: a, b or neither")
+        with lock:
+            job = load(x["job"])
+            wp = job_path(x["job"], "words.json")
+            old, cast = load_lines(wp), load_cast(wp)
+            lines = json.loads(json.dumps(old))
+            try:
+                applied, before = reviews.set_words(x, v, lines)
+            except LookupError as e:
+                raise HTTPException(409, str(e))
+            if applied:
+                eid = _write_lines(x["job"], job, old, cast, lines, cast, actor, f"review: {applied}")
+                if v == "b" and x.get("rough") and x["mode"] != "drop":
+                    fit_start(x["job"], eid, [([list(w) for w in reviews.opt(x, "b")["words"]], None)], actor, f"review: {applied}")
+    elif b.get("apply", True) and (v == "neither" or (v in ("a", "b") and v != x["live"])):
         with lock:
             job = load(x["job"])
             wp = job_path(x["job"], "words.json")
@@ -1863,14 +1897,19 @@ async def undo_review(rid: str, req: Request):
             job = load(x["job"])
             wp = job_path(x["job"], "words.json")
             old, cast = load_lines(wp), load_cast(wp)
-            now = reviews.opt(x, x["live"])["words"]
-            i = reviews.find_line(old, x["text"], now[0][0], near=0.05)
-            if i is None or not reviews.same_timing(reviews._words(old[i]), now):
-                raise HTTPException(409, "the line changed since; open the song to look at it")
             lines = json.loads(json.dumps(old))
-            lines[i]["words"] = reviews.opt(x, ans["live"])["words"]
-            lines[i].update(ans["before"])
-            lines.sort(key=lambda l: l["words"][0][0])
+            if x["kind"] == "words":
+                try:
+                    reviews.unset_words(x, lines)
+                except LookupError as e:
+                    raise HTTPException(409, str(e))
+            else:
+                i = reviews.locate(x, old)
+                if i is None:
+                    raise HTTPException(409, "the line changed since; open the song to look at it")
+                lines[i]["words"] = reviews.opt(x, ans["live"])["words"]
+                lines[i].update(ans["before"])
+                lines.sort(key=lambda l: l["words"][0][0])
             _write_lines(x["job"], job, old, cast, lines, cast, actor, "review: answer taken back")
     it = reviews.reopen(rid)
     return {"item": _review_out(it), "note": ans.get("note"), "open": reviews.open_count()}
