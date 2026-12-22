@@ -201,11 +201,43 @@ def stale(fits, old, new, on=True):
                 continue
             if same(w, was) and on:
                 n["words"] = [list(x) for x in now]
+                if n.get("syl"):   # pieces of a word follow it (else mark_timed takes them for moved by hand)
+                    import syllables
+                    n["syl"] = [syllables.fit(x, p) if p else None for x, p in zip(n["words"], n["syl"])]
             elif same(w, was) or (same_proportions(was, w) and not same_proportions(now, w)):
                 n["timed"] = False
                 if on:
                     again.add(j)
     return again
+
+
+def still_waiting(waiting, old, new):
+    """The new lines (indexes) that were waiting for a word fit and were changed again before it came (nudged, a word
+    respelled, the last note pulled): the running one won't know them any more. waiting: the words it listens to."""
+    out = set()
+    for o in old:
+        w = o.get("words")
+        if not w or not any(same(w, x) for x in waiting) or any(same(w, n["words"]) for n in new):
+            continue
+        c = [j for j, n in enumerate(new) if not n.get("timed") and not n.get("backing") and len(n["words"]) > 1
+             and not any(same(n["words"], q["words"]) for q in old)
+             and min(n["words"][-1][1], w[-1][1]) - max(n["words"][0][0], w[0][0]) >= 0.5 * (w[-1][1] - w[0][0])]
+        if c:
+            out.add(min(c, key=lambda j: abs(new[j]["words"][0][0] - w[0][0])))
+    return out
+
+
+def before_fit(fits, o, w):
+    """The words of a line that was moved on as a whole (o -> w), in the spacing they had before their last fit (at a wrong
+    place a fit squeezes them); None when they didn't come from one."""
+    if not same_proportions(o, w):
+        return None
+    was = next((a for a, b in reversed(fits) if same(o, b)), None)
+    if not was:
+        return None
+    a, b = w[0][0], w[-1][1]
+    k = (b - a) / max(0.05, was[-1][1] - was[0][0])
+    return [[round(a + (x - was[0][0]) * k, 3), round(a + (y - was[0][0]) * k, 3), t] for x, y, t in was]
 
 
 def windows(words, end_at=None):

@@ -1637,8 +1637,8 @@ async function takeFit(id, token) {
   FITS.push(f); if (FITS.length > 20) FITS.shift();
   useFit(f);
   if (!ed || ed.id !== id) return;
-  const k = f.lines.length;
-  if (k) { reloadLyrics(); loadHistory(id); }
+  const k = f.lines.filter(x => !x.back).length;  // (back: not sure, so the spacing from before the last move again)
+  if (f.lines.length) { reloadLyrics(); loadHistory(id); }
   if (k && r.unpublished_changes && $("#pub")) renderPublish(id, {...ed.j, unpublished_changes: true});
   const say = k ? `The words in ${k} moved line${k > 1 ? "s" : ""} now follow the singing`
     : f.error ? "The studio couldn't listen to the moved lines just now, so their words keep their old spacing"

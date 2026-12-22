@@ -393,7 +393,7 @@ class WhileItListens(Song):
         job = A.load(self.jid)
         job["offset"] = 1.5
         A.save(self.jid, job)
-        self.assertEqual(self.end(t)["changed"], 1)
+        self.assertEqual(self.end(t)["lines"], [])                                     # listened to again: not sung there now
         self.assertEqual(self.lines()[0]["words"][1][0], 20.5)
 
     def test_a_page_with_the_old_words(self):
@@ -415,6 +415,42 @@ class WhileItListens(Song):
         A._refits[self.jid].append((shifted(SONG, 10.0), self.lines()[0]["words"]))
         api("POST", f"/api/jobs/{self.jid}/lines", {"lines": page}, headers=ME)
         self.assertEqual((self.lines()[0]["words"][1][0], bool(self.lines()[0].get("timed"))), (20.5, False))
+
+    def test_a_nudge_or_a_typo_while_it_listens_still_gets_its_fit(self):
+        for change in (lambda ws: shifted(ws, 0.1), lambda ws: [[a, b, "gona" if t == "gonna" else t] for a, b, t in ws]):
+            api("POST", f"/api/jobs/{self.jid}/lines", {"lines": [{"words": SONG}, {"words": W((30.0, 31.0, "last"))}]}, headers=ME)
+            self.hold.clear()
+            t = self.begin(shifted(SONG, 10.0))
+            ls = self.lines()
+            ls[0]["words"] = change(ls[0]["words"])
+            st, _, b = api("POST", f"/api/jobs/{self.jid}/lines", {"lines": ls, "fit": True, "wait": False}, headers=ME)
+            self.assertTrue(b.get("fitting"), b)
+            self.assertEqual(self.end(t)["lines"], [])                                 # the first one doesn't find it any more
+            self.end(b["fitting"])
+            self.near(self.lines()[0]["words"][1:], [20.4, 20.64, 21.4])
+
+    def test_the_offset_changes_while_it_listens(self):
+        t = self.begin(shifted(SONG, 9.5))
+        job = A.load(self.jid)
+        job["offset"] = 0.5                                                            # the line is sung at 19.5 now, in song time
+        A.save(self.jid, job)
+        self.end(t)
+        self.near(self.lines()[0]["words"], [19.5, 19.9, 20.14, 20.9])
+
+    def test_the_studio_stops_while_it_listens(self):
+        t = self.begin(shifted(SONG, 10.0))
+        note = A.job_path(self.jid, "fit-waiting.json")
+        kept = open(note).read()
+        self.end(t)
+        self.assertFalse(os.path.exists(note))                                         # done: nothing waits
+        ls = self.lines()
+        ls[0]["words"] = shifted(SONG, 10.0)                                           # (as a studio that stopped left it)
+        save_lines(A.job_path(self.jid, "words.json"), ls)
+        open(note, "w").write(kept)
+        A.resume_fits()
+        A.fit_ready(self.jid)
+        self.near(self.lines()[0]["words"], [20.0, 20.4, 20.64, 21.4])
+        self.assertFalse(os.path.exists(note))
 
     def test_the_studio_restarts_while_a_page_has_the_old_words(self):
         t = self.begin(shifted(SONG, 10.0))
@@ -459,7 +495,7 @@ class HandTimed(Song):
     """Words somebody timed one by one stay when their line moves, until somebody asks for a fit."""
     def ks(self, *cmd):
         """The real tools/ks against this app; returns what it printed (and its exit code)."""
-        out = io.StringIO()
+        out = self.out = io.StringIO()
 
         def call(path, body=None, timeout=None, method=None, **kw):
             st, _, b = api(method or ("POST" if body is not None else "GET"), path, body, headers=KS)
@@ -565,6 +601,30 @@ class HandTimed(Song):
         self.assertEqual(m.hand_timed(L(SONG, shifted(SONG, 30)), L(hand, shifted(SONG, 33))), [0])
         self.assertEqual(m.hand_timed(L(SONG), L(shifted(SONG, 1, 1.3), F.spread(["typed", "in"], 40, 42))), [])
 
+    def test_ks_says_that_its_saved_before_the_listening_is_over(self):
+        said = []
+
+        def slow(audio, stretches):
+            said.append(self.out.getvalue())
+            return real(audio, stretches)
+        real = A._fit_hear
+        with mock.patch.object(A, "_fit_hear", slow):
+            out, code = self.ks("move", self.jid, 1, "+10")
+        self.assertEqual((code, len(said)), (0, 1), out)
+        self.assertIn("on the singing", out)
+        self.near(self.lines()[0]["words"], [20.0, 20.4, 20.64, 21.4])
+
+    def test_a_remake_gives_a_hand_timed_line_new_words(self):
+        """... which nobody has timed by hand: they follow the singing when the line moves."""
+        d = A.job_path(self.jid)
+        L = lambda ws, **kw: [dict({"words": ws}, **kw), {"words": W((30.0, 31.0, "last"))}]
+        hand = [SONG[0], [10.7, 10.95, "gonna"], *SONG[2:]]
+        save_lines(os.path.join(d, "words.before-remake.json"), L(hand, timed=True))
+        save_lines(os.path.join(d, "words.before-remake.auto.json"), L(SONG))
+        save_lines(os.path.join(d, "words.json"), L(shifted(SONG, 0.8)))
+        A.merge_remake(self.jid)
+        self.assertEqual((self.lines()[0]["words"][0][0], bool(self.lines()[0].get("timed"))), (10.8, False))
+
     def test_a_card_follows_its_line(self):
         """An agent moved a line as it was, then put its words on the singing: the person is still asked, about these."""
         self.ks("move", self.jid, 1, "+10", "--as-is")
@@ -590,6 +650,30 @@ class Marks(unittest.TestCase):
         F.mark_timed([{"words": SONG, "timed": True}], new)
         self.assertTrue(new[0]["timed"])
         self.assertEqual(F.to_fit([{"words": SONG}], new), [])
+
+    def test_pieces_come_along_with_a_page_s_old_words(self):
+        was, now = shifted(SONG, 10), [[a + d, b + d, w] for (a, b, w), d in zip(shifted(SONG, 10), (0, .2, .1, .1))]
+        new = [{"words": [list(w) for w in was], "syl": [None, [[20.5, 20.7, "gon"], [20.7, 20.9, "na"]], None, None]}]
+        old = [{"words": now, "syl": [None, [[20.7, 20.9, "gon"], [20.9, 21.1, "na"]], None, None]}]
+        F.stale([(was, now)], old, new)
+        F.mark_timed(old, new)
+        self.assertEqual((new[0]["syl"][1][0][0], new[0]["timed"]), (20.7, False))
+
+    def test_back_from_a_wrong_place(self):
+        """A fit at a wrong place squeezed the words: moved on as a whole, they start from the spacing before it."""
+        there, squeezed = shifted(SONG, 5), [[15.0, 15.1, "never"], [15.12, 15.2, "gonna"], [15.3, 15.4, "tell"], [16.6, 17.0, "you"]]
+        fits = [[there, squeezed]]
+        self.assertEqual(F.before_fit(fits, squeezed, shifted(squeezed, -5)), [[round(a, 3), round(b, 3), t] for a, b, t in SONG])
+        self.assertIsNone(F.before_fit(fits, SONG, shifted(SONG, 3)))                  # never fitted
+        self.assertIsNone(F.before_fit(fits, squeezed, [[10.0, 10.1, "never"], [10.9, 11.0, "gonna"], [11.1, 11.2, "tell"], [11.6, 12.0, "you"]]))
+
+    def test_changed_again_while_it_waits(self):
+        w, other = shifted(SONG, 10), shifted(SONG, 40)
+        L = lambda *x: [{"words": [list(y) for y in z]} for z in x]
+        for new in (shifted(w, 0.1), [[a, b, "gona" if t == "gonna" else t] for a, b, t in w], w[:3] + [[w[3][0], w[3][1] + 2, w[3][2]]]):
+            self.assertEqual(F.still_waiting([w], L(w, other), L(new, other)), {0})
+        self.assertEqual(F.still_waiting([w], L(w, other), L(w, shifted(other, 1))), set())   # that one is still as it was
+        self.assertEqual(F.still_waiting([w], L(w, other), L(other)), set())                  # deleted
 
     def test_a_repeated_line_elsewhere_is_left_alone(self):
         was, now = shifted(SONG, 10), [[a + d, b + d, w] for (a, b, w), d in zip(shifted(SONG, 10), (0, .2, .1, .1))]

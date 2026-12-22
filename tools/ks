@@ -299,10 +299,20 @@ def edit(job, change, what, read_at=NOW):
         print("nothing changed")
         return
     r = call(f"/api/jobs/{jid}/lines", {"lines": lines, "cast": cast, "what": what, "if_edited": before_edit,
-                                        **({} if AS_IS[0] else {"fit": True})}, timeout=300)
-    print(msg or what)
+                                        **({} if AS_IS[0] else {"fit": True, "wait": False})}, timeout=300)
+    print(msg or what, flush=True)   # (saved: said before the listening, which can take minutes)
+    t0 = time.time()
+    while isinstance(r, dict) and r.get("fitting") and time.time() - t0 < 280:
+        try:
+            x = call(f"/api/jobs/{jid}/fitted/{r['fitting']}", timeout=60)
+        except SystemExit:
+            print("  (the edit is saved; only how its words went didn't come back: ks fit SONG N shows it)")
+            break
+        r = r if x.get("running") else {**r, **x, "fitting": None}
     fit = (r.get("fit") if isinstance(r, dict) else None) or {}
     for x in fit.get("lines") or []:
+        if x.get("back"):
+            continue   # (not sure: they have the spacing from before their last move again)
         print(f"  line {x['line']}: its words are on the singing now (up to {x['most']:.1f} s"
               + (f"; the line starts {abs(x['shift']):.2f} s {'later' if x['shift'] > 0 else 'earlier'}" if abs(x["shift"]) >= 0.05 else "")
               + f"; score {x['score']:.2f})")

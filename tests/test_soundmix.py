@@ -16,13 +16,13 @@ W = lambda *t: {"words": [[a, b, w] for a, b, w in t]}
 MUSIC, VOICE, SR, LONG = 440, 1000, 16000, 40.0
 
 
-def media(jid, kept, voice=(12.0, 24.0), level=1.0):
+def media(jid, kept, voice=(12.0, 24.0), level=1.0, fps=5):
     """out.mp4 as the pipeline renders it (music, and the voice only in the kept stretches), vocals.m4a (the voice; in the
     video it's `level` times louder)."""
     v = f"between(t,{voice[0]},{voice[1]})"
     src = ["-f", "lavfi", "-i", f"sine=frequency={MUSIC}:sample_rate=44100:duration={LONG}", "-f", "lavfi", "-i", f"sine=frequency={VOICE}:sample_rate=44100:duration={LONG}"]
     ff = lambda *a: subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True)
-    ff("-f", "lavfi", "-i", f"color=c=blue:s=64x48:r=5:d={LONG}", *src, "-filter_complex",
+    ff("-f", "lavfi", "-i", f"color=c=blue:s=64x48:r={fps}:d={LONG}", *src, "-filter_complex",
        f"[1:a]volume=0.5[m];[2:a]volume='0.5*({v})*({S.gain(kept)})':eval=frame[v];[m][v]amix=inputs=2:normalize=0[a]", "-map", "0:v", "-map", "[a]",
        "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-b:a", "128k", A.job_path(jid, "out.mp4"))
     ff(*src[4:], "-af", f"volume='{0.5 / level}*({v})':eval=frame", "-c:a", "aac", "-b:a", "128k", A.job_path(jid, "vocals.m4a"))
@@ -164,6 +164,41 @@ class NewMix(unittest.TestCase):
         self.wait(lambda j: j["sound"]["kept"] == [[10.0, 26.0]] and not j["video_task"]["running"])
         self.assertAlmostEqual(heard(self.out, VOICE, 15, 19), 1.0, delta=0.1)
 
+    def test_a_singer_far_louder_than_in_the_vocals(self):
+        media(self.jid, [[10.0, 26.0]], level=2.4)
+        self.assertAlmostEqual(S.level_in(self.out, A.job_path(self.jid, "vocals.m4a"), [[10.0, 26.0]]), 2.4, delta=0.05)
+
+    def test_many_mixes_keep_the_length(self):
+        """A picture of 7 frames a second lost up to 0.4 s with every mix, until the next one was refused."""
+        media(self.jid, [[10.0, 26.0]], fps=7)
+        first = S.length(self.out)
+        for k in range(6):
+            tmp = A.job_path(self.jid, "next.mp4")
+            S.mix(self.out, A.job_path(self.jid, "vocals.m4a"), [[10.0, 26.0]], [[10.0, 26.0]], tmp)
+            os.replace(tmp, self.out)
+        self.assertAlmostEqual(S.length(self.out), first, delta=0.05)
+
+    def test_a_first_trim_that_fails_changes_nothing(self):
+        json.dump({"duration": LONG, "kept": [[10.0, 26.0]]}, open(A.job_path(self.jid, "result.json"), "w"))
+        real, long = A.trimtools._cut, lambda f: S.length(A.job_path(self.jid, f))
+
+        def cut(src, dst, start, end, video):
+            if not video:
+                raise RuntimeError("no room left")
+            return real(src, dst, start, end, video)
+        with mock.patch.object(A.trimtools, "_cut", cut), self.assertRaises(RuntimeError):
+            api("POST", f"/api/jobs/{self.jid}/trim", {"start": 3.0, "drop_lines": True}, headers=ME)
+        self.assertAlmostEqual(long("out.mp4"), LONG, delta=0.2)
+        self.assertEqual([f for f in os.listdir(A.job_path(self.jid)) if f.startswith("trimming-")], [])
+        # a studio that stopped between the two files (before this it could happen with every failure)
+        real(A.job_path(self.jid, "untrimmed/out.mp4"), self.out, 3.0, None, True)
+        self.trim(3.0)
+        for f in ("out.mp4", "vocals.m4a"):
+            self.assertAlmostEqual(long(f), LONG - 3, delta=0.2)
+        self.trim(0)
+        for f in ("out.mp4", "vocals.m4a"):
+            self.assertAlmostEqual(long(f), LONG, delta=0.2)
+
     def trim(self, start, end=None):
         st, _, r = api("POST", f"/api/jobs/{self.jid}/trim", {"start": start, "end": end, "drop_lines": True}, headers=ME)
         self.assertEqual(st, 200, r)
@@ -254,6 +289,7 @@ class NewMix(unittest.TestCase):
         self.assertLess(heard(A.videoswap.official_backup(A.job_path(self.jid)), VOICE, 14.2, 19.8), 0.15)
         self.assertGreater(heard(self.out, VOICE, 15, 19), 0.8)                        # theirs still has the old one, and says so
         self.assertTrue(A.videoswap.load_meta(A.videoswap.replace_dir(A.job_path(self.jid)))["stale"])
+        self.assertTrue(A.load(self.jid).get("video_v"))                               # (the page fetches the official one again)
 
     def test_a_version_gets_the_sound_before_its_published(self):
         self.video("mia-s-version", realign=True)
