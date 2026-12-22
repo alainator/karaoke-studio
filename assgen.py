@@ -165,12 +165,17 @@ def scaled(styles, k):
 
 KANA_RE = re.compile(r"[\u3040-\u30ff]")
 _MARKS_RE = re.compile(r"[\u0300-\u036f]")
+_FANCY_RE = re.compile("[\u2100-\u214f\U0001d400-\U0001d7ff]")
 # Latin, Greek and Cyrillic letters beyond plain a-z: the lyric font (a CJK font) lacks many of them
 ACCENTED_RE = re.compile(r"[\u00c0-\u052f\u1d00-\u1fff\u2c60-\u2c7f\ua640-\ua69f\ua720-\ua7ff]")
 
 
 def tidy(text):
-    """A text as it's drawn: a letter with a separate accent as the one letter fonts have, no typed direction marks."""
+    """A text as it's drawn: a letter with a separate accent as the one letter fonts have, letters in a fancy style (script,
+    bold, double-struck: signs for formulas, which the fonts don't have) as plain ones, no typed direction marks."""
+    if _FANCY_RE.search(text):
+        plain = lambda c: unicodedata.normalize("NFKC", c)
+        text = _FANCY_RE.sub(lambda m: plain(m[0]) if len(plain(m[0])) == 1 and plain(m[0]).isascii() else m[0], text)
     return RTL.plain(unicodedata.normalize("NFC", text) if _MARKS_RE.search(text) else text)
 
 
@@ -438,6 +443,7 @@ def plan_rows(starts, ends, leads, twins=()):
         want = starts[i] - leads[i]
         if swapped and over + LINGER + 0.05 <= want:
             swapped = 0     # the screen is empty: the usual turns again
+        over = max(over, ends[i])
         row = own = (i + swapped) % 2
         close = own in held and after(ends[held[own]] + 0.4, starts[i])
         twin = twins[i] if twins else None
@@ -462,7 +468,6 @@ def plan_rows(starts, ends, leads, twins=()):
         if i >= 1:
             show = max(show, starts[i - 1] - 0.2)  # don't appear before the previous line starts
         shows[i], rows[i], held[row] = max(0.0, min(show, starts[i])), row, i
-        over = max(over, ends[i])
     for r, p in held.items():
         hides[p] = ends[p] + linger(r)
     return shows, hides, rows
@@ -520,13 +525,13 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
                     cut.append(shown[i][pos:pos + len(piece)])
                     pos += len(piece)
                 spans[i] = cut
-    title = title_shown
+    title, artist, cast = tidy(title_shown or ""), tidy(artist or ""), [tidy(n) for n in cast or []]
     spans = [x and [tidy(p) for p in x] for x in spans]
 
     # fonts: the heavy lyric font (subset of every character any mode of this song shows), plus Noto fonts for
     # scripts it lacks (Devanagari, Thai…)
     all_text = [tidy(o or "") for o in shown] + [w for ws in segs for _, _, w in ws] + \
-               ["".join(x) for x in kanas if x] + [title or "", artist or "", "♪●0123456789 "] + list(cast or [])
+               ["".join(x) for x in kanas if x] + [title, artist, "♪●0123456789 "] + cast
     # what the lines show in this mode: does the lyric font have all of its letters?
     drawn = [w for i, ws in enumerate(segs) for _, _, w in ws if mode in ("both", "both_original") or not has_orig(i)] + \
             ["".join(kanas[i] if mode == "kana" and kanas[i] else spans[i]) for i in range(len(lines)) if has_orig(i)]
@@ -807,10 +812,9 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
     # ---- title card in the intro, and "♪ seconds left" in long instrumental parts ----
     def own_font(txt):
         """The font of a title or a name the main font has no letters for, or None."""
-        return F.other(tidy(txt)) if F.heavy else None
+        return F.other(txt) if F.heavy else None
 
     def name_text(txt, f):
-        txt = tidy(txt)
         if RTL.has_rtl(txt) and RTL.base_rtl(txt):
             return RTL.RLE + clean(txt) + RTL.PDF
         return clean(txt) if f else _script_runs(txt, families, F.main)

@@ -138,6 +138,11 @@ class Songs(Fonts):
         self.assertIn("йla", ass)
         self.assertNotIn("̆", ass)
 
+    def test_letters_in_a_fancy_style(self):
+        ass = self.ass(line(20, "\u2133\U0001d4ca\U0001d4c8\U0001d4be\U0001d4b8", "la\u2122"))    # "Music" in script letters
+        self.assertIn("Music ", ass)
+        self.assertIn("la\u2122", ass)                                        # (a sign that's no letter stays)
+
     def test_arabic_and_hebrew_lines(self):
         ass = self.ass(line(20, LA, NU + "،"), line(30, "la", "la"))
         got = carried(ass)
