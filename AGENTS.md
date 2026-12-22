@@ -110,6 +110,8 @@ singing was listened to in vs the lyrics' language, whether the album recording 
 lyrics timestamps that run past the video (a copy for a longer version), lyrics left out, and the quality floor (60% of
 lines heard in place, the same rule as party auto-make). A song that's hard to hear (shouted, mumbled, a "na na na"
 outro) scores like a wrong one, so a low score only holds a song for a look; it's never remade by itself.
+Two things always fail it: a song whose sound is silence, and one whose lines all sit within a few seconds. `ks publish`
+refuses such a song with the reason; `--anyway` only when the person said so.
 
 `ks make ... --auto` (needs the "publish" scope; only when the person asked for songs to go out unreviewed): when
 the song is made, it's published if its check passes (the old YouTube copy of the song is removed, as Publish

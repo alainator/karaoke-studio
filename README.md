@@ -250,6 +250,8 @@ listened in (and whether that's the lyrics' language), whether the album recordi
 and cuts, lyrics timestamps that run past the video, lyrics left out (a shortened edit), and how many lines were heard
 where they sit. Party auto-make and `ks make --auto` (batches) publish a song by themselves only when its check
 passes; a song listened to in the wrong language is made again once, by itself; anything else waits with the reason.
+A song nobody could sing (silent, or all its lines within a few seconds) never passes, and Publish asks before it puts
+one into the library.
 
 `ks` needs only Python 3: `ks setup --url http://<studio>:5570` stores the address and the key (asked for, never
 shown), or set `STUDIO_URL` and `STUDIO_AGENT_KEY`.

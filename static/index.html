@@ -1992,6 +1992,15 @@ function videoCheckBox(j) {
     + `<ul class="hint" style="margin:6px 0 0 0;padding-left:18px;list-style:none">${v.checks.map(c => `<li>${mark(c)} ${esc(c.note || "")}</li>`).join("")}</ul></details>`;
 }
 
+// a song nobody could sing (silence, or all its lines in a heap) isn't published just like that: the Studio says why, and asks
+async function publishCall(url, body) {
+  try { return await api(url, {method: "POST", body: JSON.stringify(body)}); }
+  catch (e) {
+    if (!/Nobody could sing it/.test(e.message) || !confirm(e.message + ".\n\nPublish it anyway?")) throw e;
+    return api(url, {method: "POST", body: JSON.stringify({...body, anyway: true})});
+  }
+}
+
 async function renderPublish(id, j) {
   let info; try { info = await api(`/api/jobs/${id}/publish-info`); } catch (e) { $("#pub").textContent = e.message; return; }
   const olds = info.old_versions.map(n => `<label class="chk"><input type="checkbox" class="old" value="${esc(n)}" checked> Remove the old YouTube version: <span class="hint">${esc(n)}</span></label>`).join("");
@@ -2004,7 +2013,7 @@ async function renderPublish(id, j) {
     $("#pubbtn").disabled = true;
     const remove = [...document.querySelectorAll(".old:checked")].map(c => c.value);
     if (ed && ed.dirty && !confirm("You have unsaved lyric edits; they won't be included. Publish anyway?")) { $("#pubbtn").disabled = false; return; }
-    try { const r = await api(`/api/jobs/${id}/publish`, {method: "POST", body: JSON.stringify({remove})}); toast(r.message + (r.removed.length ? ` · removed ${r.removed.length} old version(s)` : ""), 7000); loadJobs(); renderPublish(id, {...j, published: true, unpublished_changes: false}); renderVideos(id, j); if (ed) ed.j = {...ed.j, published: true}; }
+    try { const r = await publishCall(`/api/jobs/${id}/publish`, {remove}); toast(r.message + (r.removed.length ? ` · removed ${r.removed.length} old version(s)` : ""), 7000); loadJobs(); renderPublish(id, {...j, published: true, unpublished_changes: false}); renderVideos(id, j); if (ed) ed.j = {...ed.j, published: true}; }
     catch (e) { toast(e.message); $("#pubbtn").disabled = false; }
   };
   $("#del").onclick = () => delJob(id, j.published);
@@ -2149,7 +2158,7 @@ async function renderVideos(id, j) {
   document.querySelectorAll("[data-vpub]").forEach(b => b.onclick = async () => {
     b.disabled = true;
     if (ed && ed.dirty && !confirm("You have unsaved lyric edits; they won't be included. Publish anyway?")) { b.disabled = false; return; }
-    try { const r = await api(`/api/jobs/${id}/videos/${b.dataset.vpub}/publish`, {method: "POST"}); toast(`Published as “${r.name}”. ${r.message}`, 7000); }
+    try { const r = await publishCall(`/api/jobs/${id}/videos/${b.dataset.vpub}/publish`, {}); toast(`Published as “${r.name}”. ${r.message}`, 7000); }
     catch (e) { toast(e.message); }
     renderVideos(id, j);
   });

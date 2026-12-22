@@ -1202,10 +1202,31 @@ def sound_ready(jid, wait=120.0):
         time.sleep(0.2)
 
 
-def ready_to_publish(jid):
-    """What the last edits still have running: words being put on the singing, the sound under the lines (seconds)."""
+def ready_to_publish(jid, anyway=False):
+    """What the last edits still have running: words being put on the singing, the sound under the lines (seconds).
+    Then a look at the song: one nobody could sing (silence, or all its lines in a heap: videocheck.broken) is refused
+    with the reason, unless anyway is true (the page and ks ask)."""
     fit_ready(jid)
     sound_ready(jid)
+    if not anyway and load(jid).get("status") == "done":
+        bad = unsingable(jid)
+        if bad:
+            raise HTTPException(409, bad + ". Nobody could sing it like this: make it again (another video, other lyrics) "
+                                     "or fix its lines first, or publish it anyway")
+
+
+def unsingable(jid):
+    """Why nobody could sing the song as it is now ("" for any other song). Its sound is measured here (a second), unless
+    it was when it was published and hasn't changed since: songs made before the check don't have its level, and a
+    remix changes it."""
+    video, job = job_path(jid, "out.mp4"), load(jid)
+    try:
+        size, was = os.path.getsize(video), loudness.read(job_path(jid)) or {}
+        level = was["lufs"] if was.get("size") == size and isinstance(was.get("lufs"), (int, float)) else loudness.level(video)
+        bad = VC.broken(load_lines(job_path(jid, "words.json")), level, (job.get("result") or {}).get("duration"))
+    except OSError:   # (no video or no lines yet: publishing says so itself)
+        return ""
+    return "; ".join(c["note"] for c in bad)
 
 
 # ---- word fit (wordfit.py): the words of a moved line go back on the singing ----
@@ -2282,9 +2303,11 @@ def video_file(jid: str, key: str):
 
 @app.post("/api/jobs/{jid}/videos/{key}/publish")
 async def publish_version(jid: str, key: str, req: Request):
-    """Publish a version to the library as its own song, "Artist - Title (name)", with the song's lyrics."""
+    """Publish a version to the library as its own song, "Artist - Title (name)", with the song's lyrics (and its sound:
+    "anyway" as in publishing the song)."""
     check_origin(req)
-    await asyncio.to_thread(ready_to_publish, jid)
+    b = await req.json() if await req.body() else {}
+    await asyncio.to_thread(ready_to_publish, jid, bool(b.get("anyway")))
     with lock:
         job = load(jid)
         if job["status"] != "done":
@@ -3932,9 +3955,11 @@ async def job_album(jid: str, req: Request):
 
 @app.post("/api/jobs/{jid}/publish")
 async def publish(jid: str, req: Request):
+    """{"remove": [old versions to delete], "anyway": true to publish a song nobody could sing (refused with 409 and the
+    reason otherwise)}."""
     check_origin(req)
     b = await req.json()
-    await asyncio.to_thread(ready_to_publish, jid)
+    await asyncio.to_thread(ready_to_publish, jid, bool(b.get("anyway")))
     return do_publish(jid, [str(x) for x in b.get("remove", [])], agents.actor_of(req))
 
 
@@ -5148,7 +5173,7 @@ def video_check(job, lines=None):
     ok, why, stats = AM.check(r, lines, AM.load(STORE)["floor"])
     if ok:   # (the floor gives a reason only when it stops a song)
         why = f"{stats['sure']} of {stats['lines']} lines heard where they sit"
-    v = VC.verdict(r, ok, why)
+    v = VC.verdict(r, ok, why, lines)
     v["stats"] = stats
     if job.get("auto_retry"):
         v["retried"] = job["auto_retry"]

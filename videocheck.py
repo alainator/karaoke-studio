@@ -16,8 +16,12 @@ automatic fixes come only from causes the Studio can see directly:
   when it didn't run).
 - lyrics copy: timestamps reaching past the end of the video (a copy for a longer version).
 - lines left out: a quarter or more of the lyrics "not sung in this video" (a shortened edit, or another version's lyrics).
+- a song nobody could sing (broken()): its sound is silence, or its lines all sit in a few seconds. One was published
+  like that (2026-11-19: a video without sound, 24 lines within 5 s). These two never pass, whatever the rest says, and
+  publishing such a song by hand asks first (app.py).
 """
 
+import math
 import re
 
 EN = set("the you i and my me is your it's i'm don't can't of in it love all that this what with be are we they "
@@ -26,6 +30,10 @@ ROMAJI_HINT = set("wa wo ni ga kimi boku watashi naka kokoro nai desu dake kara 
 CJK_LANGS = ("ja", "ko", "zh", "yue")
 LEFT_OUT = 0.25          # share of lines not sung in this video that's worth a note
 PAST_END = 10.0          # lyrics timestamps this many seconds past the video's end: a copy for a longer version
+# (measured on the 739 songs published by 2026-12-21: the quietest is at -41 LUFS, the fastest has 1.6 s a line)
+SILENT = -60.0           # LUFS: a song's sound at or below this is silence
+CRAMMED = 1.0            # seconds: less than this per line, first word to last, and the lines sit in a heap
+CRAMMED_LINES = 4
 
 
 def _share(text, words):
@@ -45,11 +53,31 @@ def lyrics_language(texts):
     return None
 
 
-def verdict(result, floor_ok, floor_why):
+def _mmss(t):
+    return f"{int(t) // 60}:{int(t) % 60:02d}"
+
+
+def broken(lines, sound=None, duration=None):
+    """The checks a song fails that nobody could sing: [{"key": "sound" | "lines", "ok": False, "note"}], empty for any
+    other song. lines: words.json's; sound: its loudness (LUFS; None: not measured); duration: the video's length."""
+    out = []
+    if isinstance(sound, (int, float)) and sound <= SILENT:
+        out.append({"key": "sound", "ok": False, "note": "there's nothing to hear: the song's sound is silence (a video without sound?)"})
+    lead = [l["words"] for l in lines or [] if l.get("words") and not l.get("backing")]
+    if len(lead) >= CRAMMED_LINES:
+        span = max(w[-1][1] for w in lead) - min(w[0][0] for w in lead)
+        if span < CRAMMED * len(lead):
+            out.append({"key": "lines", "ok": False, "note": f"all {len(lead)} lines sit within {max(1, math.ceil(span))} seconds"
+                        + (f" of a song of {_mmss(duration)}" if duration else "") + ": their timing went wrong"})
+    return out
+
+
+def verdict(result, floor_ok, floor_why, lines=None):
     """{"ok": bool, "checks": [{"key", "ok", "note"}], "fix": {"lang": x} or None}. floor_ok/floor_why: the auto-make
-    quality floor's answer (automake.check), so there is one rule for "good enough" and not two."""
+    quality floor's answer (automake.check), so there is one rule for "good enough" and not two. lines: words.json's."""
     vc = (result or {}).get("video_check") or {}
-    checks, fix = [], None
+    # 0. can it be sung at all
+    checks, fix = broken(lines, vc.get("sound"), (result or {}).get("duration")), None
 
     # 1. the language listened in vs the language the lyrics are written in
     written, listened = vc.get("lyrics_lang"), (result or {}).get("lang")
@@ -79,7 +107,7 @@ def verdict(result, floor_ok, floor_why):
     end, vdur = vc.get("lyrics_end"), (result or {}).get("duration")
     if end and vdur and end > vdur + PAST_END and state != "used":
         checks.append({"key": "lyrics", "ok": False,
-                       "note": f"the lyrics' timestamps run to {end / 60:.0f}:{end % 60:02.0f}, past the video's end: "
+                       "note": f"the lyrics' timestamps run to {_mmss(end)}, past the video's end: "
                                "they may be for a longer version (another copy of the lyrics could fit better)"})
 
     # 4. lines left out

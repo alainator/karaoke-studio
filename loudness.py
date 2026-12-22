@@ -47,7 +47,8 @@ def parse(stderr):
     return round(lufs, 1), (round(_num(p[-1]), 1) if p and _num(p[-1]) is not None else None)
 
 
-def _run(inputs, graph):
+def _ebur(inputs, graph):
+    """What ffmpeg's ebur128 says about the sound (its stderr), or None when the files can't be read."""
     cmd = ["ffmpeg", "-hide_banner", "-nostats", "-nostdin", "-v", "info"]
     for p in inputs:
         cmd += ["-i", p]
@@ -58,7 +59,11 @@ def _run(inputs, graph):
         r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return None
-    return parse(r.stderr) if r.returncode == 0 else None
+    return r.stderr if r.returncode == 0 else None
+
+
+def _run(inputs, graph):
+    return parse(_ebur(inputs, graph))
 
 
 EBU = "ebur128=peak=true:framelog=verbose"   # (framelog=verbose: only the summary at the default log level)
@@ -68,6 +73,16 @@ FMT = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo"
 def measure_file(path):
     """(LUFS, true peak) of a file's first audio stream, or None (no sound, silent, unreadable)."""
     return _run([path], f"[0:a:0]{EBU}[o]")
+
+
+def level(path):
+    """The loudness (LUFS) of a file's first audio stream, FLOOR for silence; None when it can't be read (videocheck.py:
+    is there anything to hear?)."""
+    i = _I.findall(_ebur([path], f"[0:a:0]{EBU}[o]") or "")
+    if not i:
+        return None
+    x = _num(i[-1])
+    return FLOOR if x is None else max(FLOOR, round(x, 1))
 
 
 def measure_mix(video, vocals):

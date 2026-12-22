@@ -70,6 +70,9 @@ What an agent may do is set by its key (made on the Studio's Agents tab); withou
   ks alt-lyrics SONG [--artist A --title T]   every LRCLIB copy, scored against what's heard in this video
   ks change SONG [--yt ID] [--lyrics ID] [--source lrclib|karamoe]   remake with another video and/or lyrics; the new
                                           version replaces this one once it's made
+  ks publish SONG [--remove-old] [--anyway]   put the song into the players' library. One nobody could sing (silent, or
+                                          all its lines within a few seconds) is refused with the reason: --anyway only
+                                          when the person says so
   ks remove-from-library SONG|BASE [--delete-job] [--yes]   delete a published song's files from the library (its
                                           versions' too; players drop it); the studio copy stays unless --delete-job.
                                           Lists the files and asks first unless --yes. BASE: a library song with no
@@ -1477,7 +1480,7 @@ def cmd_publish(a):
     remove = info.get("old_versions", []) if a.remove_old else []
     if info.get("old_versions") and not a.remove_old:
         print("older versions in the library (kept; --remove-old removes them): " + "; ".join(info["old_versions"]))
-    r = call(f"/api/jobs/{job['id']}/publish", {"remove": remove}, timeout=300)
+    r = call(f"/api/jobs/{job['id']}/publish", {"remove": remove, **({"anyway": True} if a.anyway else {})}, timeout=300)
     print(f"published as '{r['name']}'" + (f", removed {len(r['removed'])} old version(s)" if r.get("removed") else "") + f" ({r['message']})")
 
 
@@ -1619,7 +1622,8 @@ def main():
     s = sub.add_parser("rename"); s.add_argument("song"); s.add_argument("--artist"); s.add_argument("--title")
     s.add_argument("--orig", help="the original title in its own script (逆光); \"\" removes it; no file changes"); s.set_defaults(f=cmd_rename)
     s = sub.add_parser("singers"); s.add_argument("song"); s.set_defaults(f=cmd_singers)
-    s = sub.add_parser("publish"); s.add_argument("song"); s.add_argument("--remove-old", action="store_true"); s.set_defaults(f=cmd_publish)
+    s = sub.add_parser("publish"); s.add_argument("song"); s.add_argument("--remove-old", action="store_true")
+    s.add_argument("--anyway", action="store_true", help="also a song nobody could sing (silent, its lines in a heap)"); s.set_defaults(f=cmd_publish)
     s = sub.add_parser("remove-from-library"); s.add_argument("song"); s.add_argument("--delete-job", action="store_true")
     s.add_argument("--yes", action="store_true", help="don't ask"); s.set_defaults(f=cmd_remove_from_library)
     s = sub.add_parser("refresh-library"); s.set_defaults(f=cmd_refresh_library)

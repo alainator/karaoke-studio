@@ -21,6 +21,7 @@ import versions  # noqa: E402
 import videocheck  # noqa: E402
 import earcheck  # noqa: E402
 import linecheck  # noqa: E402
+import loudness  # noqa: E402
 from romanize import sound_key  # noqa: E402
 
 WORK, MODELS, SEP_MODEL = C.WORK, C.MODELS, C.SEP_MODEL
@@ -1727,6 +1728,9 @@ else:
     run("ffmpeg", "-v", "error", "-y", "-i", f"{w}.mp4", "-i", inst_out, "-map", "0:v:0", "-map", "1:a:0", *VENC,
         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", f"{job_dir}/out.tmp.mp4")
 os.replace(f"{job_dir}/out.tmp.mp4", f"{job_dir}/out.mp4")
+SOUND = loudness.level(f"{job_dir}/out.mp4")   # (LUFS, about a second: the video check stops a song with nothing to hear)
+if SOUND is not None and SOUND <= videocheck.SILENT:
+    say("info", "the song's sound is silence: does its video have sound?")
 run("ffmpeg", "-v", "error", "-y", "-i", voc_out, "-c:a", "aac", "-b:a", "128k", f"{job_dir}/vocals.tmp.m4a")
 os.replace(f"{job_dir}/vocals.tmp.m4a", f"{job_dir}/vocals.m4a")
 json.dump({"offset": round(off, 2), "lines": len(out_lines), "skipped": skipped, "video": vinfo, "width": vw, "height": vh,
@@ -1738,7 +1742,7 @@ json.dump({"offset": round(off, 2), "lines": len(out_lines), "skipped": skipped,
            # where the video's own sound stays (null: to the end); soundmix.py mixes again when lines move into it
            "kept": ([[-FADE, round(pre, 2)]] if pre else []) + [[round(a, 2), round(b, 2)] for a, b in mids] + ([[round(post, 2), None]] if post else []),
            "video_check": {"lyrics_lang": videocheck.lyrics_language([t for _, t in synced]) if SCRIPT == "latin" else None,
-                           "sung": SUNG, "album": ALBUM, "source": source,
+                           "sung": SUNG, "album": ALBUM, "source": source, "sound": SOUND,
                            "lyrics_end": round(float(synced[-1][0]), 1) if synced and not untimed else None}},
           open(f"{job_dir}/result.json", "w"))
 # a song the user trimmed (ads or an intro cut off): the new render is cut the same way, lines and all
