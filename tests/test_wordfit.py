@@ -614,6 +614,21 @@ class HandTimed(Song):
         self.assertIn("on the singing", out)
         self.near(self.lines()[0]["words"], [20.0, 20.4, 20.64, 21.4])
 
+    def test_a_line_an_agent_heard_follows_the_singing_once_a_person_took_it(self):
+        was = self.lines()
+        out, code = self.ks("ask", self.jid, "--missing", "0:20.0", "0:22.0", "never gonna tell you", "--question", "sung again here?")
+        self.assertEqual((code, self.lines()), (0, was), out)
+        it, = [x for x in api("GET", "/api/reviews")[2]["items"] if x["job"] == self.jid]
+        self.assertEqual(api("POST", f"/api/reviews/{it['id']}/answer", {"verdict": "b"}, headers=ME)[0], 200)
+        A.fit_ready(self.jid)
+        self.near(next(l for l in self.lines() if l["words"][0][0] > 15)["words"], [20.0, 20.4, 20.64, 21.4])
+        self.assertEqual(api("POST", f"/api/reviews/{it['id']}/undo", {}, headers=ME)[0], 200)
+        self.assertEqual(self.lines(), was)
+        for bad in (("--words", "x"), (1, "--missing", "0:01", "0:02", "x"), ("--missing", "0:05", "0:04", "x")):
+            self.assertNotEqual(self.ks("ask", self.jid, *bad)[1], 0)
+        self.assertEqual(self.ks("ask", self.jid, 1, "--words", "never going to tell")[1], 0)
+        self.assertIn("never going to tell", self.ks("reviews")[0])
+
     def test_a_remake_gives_a_hand_timed_line_new_words(self):
         """... which nobody has timed by hand: they follow the singing when the line moves."""
         d = A.job_path(self.jid)

@@ -188,6 +188,9 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
 .rvline { font-size: 20px; font-weight: 800; margin-top: 8px; overflow-wrap: anywhere; color: var(--muted); }
 .rvline .on { color: var(--accent); }
 .rvopts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.rvopts.say { flex-direction: column; }
+.rvsay { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; }
+.rvsay .when { flex: 0 0 100px; margin: 0; } .rvsay b { color: var(--accent); }
 .rvopts .when { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 4px; }
 .req .acts input[type=text] { flex: 1 1 160px; min-width: 0; }
 .req .t { overflow-wrap: anywhere; }
@@ -301,7 +304,7 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
 
   <section id="v-review" class="view">
     <div class="chips" id="rvchips" style="margin:0 0 10px"></div>
-    <p class="hint">Line timings an agent (or ks) changed or wasn't sure about. Agents can't listen, so they need your ears: play each timing (the song with the line lighting up), then say which is right. Picking the one the line doesn't have now sets the line to it (as an edit: Undo works). Every answer also tells how often each agent gets it right.</p>
+    <p class="hint">Lines whose timing an agent (or ks) changed or wasn't sure about, and words it doubts. Agents can't listen, so they need your ears: play each version (the song with the line lighting up), then say which is right. Picking the one the song doesn't have now puts it in (as an edit: Undo works). Every answer also tells how often each agent gets it right.</p>
     <div id="rvstats" class="hint"></div>
     <div class="revplayer" id="rvbox" style="display:none">
       <video id="rvv" playsinline preload="auto"></video>
@@ -2656,17 +2659,22 @@ async function loadReviews() {
   try { RV.data = await api(`/api/reviews?state=${RV.state}`); $("#revbadge").textContent = RV.data.open || ""; renderReviews(); }
   catch (e) { $("#rvlist").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
-const RV_KIND = {edit: "moved by", ask: "asked by", bench: "benchmark"};
-const RV_VERDICT = it => ({a: `${rvLabel(it, "a")} is right`, b: `${rvLabel(it, "b")} is right`, same: "No real difference", neither: "Both wrong"});
+const RV_KIND = {edit: "moved by", ask: "asked by", bench: "benchmark", words: "words, asked by"};
+const RV_WORDS = {change: ["Keep the words as they are", "The suggested words are right", "Neither: I hear something else"],
+  drop: ["It is sung: keep the line", "Not sung: take it out", "Something else is sung here"], new: ["Nothing is missing here", "Yes, add this line", "Something else is sung here"]};
+const RV_VERDICT = it => it.kind === "words" ? {a: RV_WORDS[it.mode][0], b: RV_WORDS[it.mode][1], neither: RV_WORDS[it.mode][2]} : ({a: `${rvLabel(it, "a")} is right`, b: `${rvLabel(it, "b")} is right`, same: "No real difference", neither: "Both wrong"});
 const rvLabel = (it, k) => (it.options.find(o => o.key === k) || {}).label || k.toUpperCase();
 function rvCard(it) {
   const song = `<a class="lnk" href="#jobs/${esc(it.job)}">${esc(it.artist || "")} – ${esc(it.title || it.job)}${it.line ? ` · line ${it.line}` : ""} →</a>`;
   const who = it.kind === "bench" ? `benchmark line, shown blind${it.what && RV.state !== "open" ? " (" + esc(it.what) + ")" : ""}` : `${RV_KIND[it.kind]} <b>${esc(it.by.name)}</b>${it.what ? " · " + esc(it.what) : ""}`;
-  const opts = it.options.map(o => `<button class="ghost sm" data-rvplay="${esc(it.id)}:${o.key}">▶ ${esc(o.label)}</button>${it.blind && RV.state === "open" ? "" : `<span class="when">starts ${fmtT(o.words[0][0] + it.offset)}</span>`}`).join("");
+  const asks = it.kind === "words", said = o => o.words.map(w => w[2]), other = o => new Set(said(it.options.find(x => x !== o)).map(w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")));
+  const text = o => { const has = other(o); return said(o).map(w => it.mode !== "change" || has.has(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")) ? esc(w) : `<b>${esc(w)}</b>`).join(" "); };
+  const opts = asks ? it.options.map(o => `<div class="rvsay"><span class="when">${o.key === "a" ? "On screen now" : "Suggested"}</span>${o.words.length
+    ? `<button class="ghost sm" data-rvplay="${esc(it.id)}:${o.key}">▶ ${fmtT(o.words[0][0] + it.offset)}</button><span>${text(o)}</span>${it.more && o.key === "b" ? `<span class="hint">and ${it.more.length} more times, the last at ${fmtT(it.more[it.more.length - 1][0][0] + it.offset)}</span>` : ""}` : `<span class="hint">${o.key === "a" ? "nothing" : "no words: nothing is sung here"}</span>`}</div>`).join("") : it.options.map(o => `<button class="ghost sm" data-rvplay="${esc(it.id)}:${o.key}">▶ ${esc(o.label)}</button>${it.blind && RV.state === "open" ? "" : `<span class="when">starts ${fmtT(o.words[0][0] + it.offset)}</span>`}`).join("");
   let foot;
   if (it.state === "open") {
     const V = RV_VERDICT(it);
-    foot = `<div class="row acts">${["a", "b", "same", "neither"].map(v => `<button class="${v === "a" || v === "b" ? "primary" : "ghost"} sm" data-rvans="${esc(it.id)}:${v}">${esc(V[v])}</button>`).join("")}</div>
+    foot = `<div class="row acts">${Object.keys(V).map(v => `<button class="${v === "a" || v === "b" ? "primary" : "ghost"} sm" data-rvans="${esc(it.id)}:${v}">${esc(V[v])}</button>`).join("")}</div>
       <div class="row acts"><input type="text" id="rvnote-${esc(it.id)}" placeholder="Note (optional): what you heard" maxlength="300"></div>`;
   } else if (it.answer) {
     const V = RV_VERDICT(it), role = k => (it.options.find(o => o.key === k) || {}).role;
@@ -2674,11 +2682,11 @@ function rvCard(it) {
     foot = `<div class="m">You said: <b>${esc(V[it.answer.verdict])}</b>${it.answer.applied ? " · " + esc(it.answer.applied) : ""} · ${esc(it.answer.by || "")} · ${esc(whenT(it.answer.at))}${reveal}</div><div class="row acts"><button class="ghost sm" data-rvundo="${esc(it.id)}" title="Take this answer back: it goes back on the To check list">Undo</button></div>${it.answer.note ? `<div class="note">“${esc(it.answer.note)}”</div>` : ""}`;
   } else foot = `<div class="m">Closed: ${esc(it.closed || "")}</div>`;
   return `<div class="req${it.state === "open" ? "" : " done"}" id="rv-${esc(it.id)}">
-    <div class="t">“${esc(it.text)}”</div>
+    <div class="t">${asks ? {change: "Which words are sung?", drop: "Is this line sung?", new: "Is a line missing here?"}[it.mode] : `“${esc(it.text)}”`}</div>
     <div class="m">${song}</div>
     <div class="m">${who} · ${esc(whenT(it.created))}</div>
     ${it.question ? `<div class="note">${esc(it.question)}</div>` : ""}
-    <div class="rvopts">${opts}</div>${foot}</div>`;
+    <div class="rvopts${asks ? " say" : ""}">${opts}</div>${foot}</div>`;
 }
 function renderReviews() {
   const d = RV.data, chips = [["open", "To check"], ["done", "Answered"]];
@@ -2719,7 +2727,7 @@ function stopReview() {
 function playReview(it, key) {
   stopReview();
   const o = it.options.find(x => x.key === key), off = it.offset;
-  const st = it.options.map(x => x.words[0][0]), far = Math.max(...st) - Math.min(...st) > 6, span = far ? [o] : it.options;   // far apart: only this timing's own spot
+  const sung = it.options.filter(x => x.words.length), st = sung.map(x => x.words[0][0]), far = Math.max(...st) - Math.min(...st) > 6, span = far ? [o] : sung;   // far apart: only this timing's own spot
   const from = Math.max(0, Math.min(...span.map(x => x.words[0][0])) + off - 2), to = Math.max(...span.map(x => x.words[x.words.length - 1][1])) + off + (far ? 2 : 1);
   const v = $("#rvv"), src = `/api/jobs/${it.job}/file/video.mp4?v=${it.video_v}`, vs = `/api/jobs/${it.job}/file/vocals.m4a?v=${it.video_v}`;
   $("#rvbox").style.display = "";

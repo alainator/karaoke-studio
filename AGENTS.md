@@ -85,6 +85,11 @@ and says which is right; picking "before" puts the line back. When you can't tel
 changing anything. `ks reviews --all` shows what they answered (`--stats`: how often your moves were heard right);
 read it before fixing more songs, and don't repeat a kind of move they keep rejecting. Only people answer reviews.
 
+The same goes for words, when what's on screen doesn't seem to be what's sung: `ks ask SONG N --words "what you think is
+sung"`, `ks ask SONG N --drop` (is this line sung at all?), `ks ask SONG --missing 3:12.4 3:15 "the words" [--like N]` (a
+sung line that isn't on screen; N is the line it repeats). The person hears that spot with both versions; when they
+take yours, its words are fitted to the singing by themselves. Say in `--question` what to listen for.
+
 ## The quality bar
 
 - A line must not light up late: more than about 1 s after its singing starts is wrong.

@@ -88,6 +88,8 @@ or a unique piece of "Artist - Title". `ks whoami` says what your key allows.
    - A placement you can only guess between two spots: `ks ask SONG N --to T --question "..."` instead of moving it;
      the person hears both on the Review tab and picks (lines you do move go there too). `ks reviews --all` first:
      what they said about your earlier moves.
+   - Words you doubt (a wrong word, a line nobody sings, a sung line that's missing): `ks ask SONG N --words "..."`,
+     `--drop`, or `ks ask SONG --missing FROM TO "..."`: they hear it and decide. Don't change words by yourself.
    - The whole song a bit early or late everywhere: `ks offset SONG 0.4` (-5..+5 s), not line by line.
 5. The studio keeps lines in time order, so moving a line can renumber it and its neighbours. When ks says
    line numbers changed, run `ks show SONG` again before using any line number.

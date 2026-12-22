@@ -28,6 +28,107 @@ def items(jid, state="open"):
     return [x for x in api("GET", f"/api/reviews?state={state}")[2]["items"] if x["job"] == jid]
 
 
+def ask(jid, code=200, **b):
+    st, _, r = api("POST", "/api/reviews", dict(b, job=jid, kind="words"), headers=KS)
+    assert st == code, r
+    return r
+
+
+def say(it, verdict, code=200, **b):
+    st, _, r = api("POST", f"/api/reviews/{it['id']}/answer", dict(b, verdict=verdict), headers=ME)
+    assert st == code, r
+    return r
+
+
+class Words(unittest.TestCase):
+    """Which words are sung? An agent asks, a person listens and takes the suggestion or not."""
+    def setUp(self):
+        self.jid = make_song()
+        self.was = lines_of(self.jid)
+
+    def undo(self, it):
+        return api("POST", f"/api/reviews/{it['id']}/undo", {}, headers=ME)
+
+    def test_other_words(self):
+        w = [[a, b, t + "x"] for a, b, t in self.was[1]["words"]]
+        ask(self.jid, line=2, words=w, question="listen to the end")
+        ask(self.jid, line=2, words=w)                                       # asked twice: one card
+        it, = items(self.jid)
+        self.assertEqual((it["kind"], it["mode"], it["line"], it["live"]), ("words", "change", 2, "a"))
+        self.assertEqual(lines_of(self.jid), self.was)                        # nothing changes until somebody answers
+        self.assertEqual(api("POST", f"/api/reviews/{it['id']}/answer", {"verdict": "b"}, headers=KS)[0], 403)
+        say(it, "same", 400)
+        r = say(it, "b")
+        self.assertEqual((r["item"]["answer"]["applied"], [x[2] for x in lines_of(self.jid)[1]["words"]]), ("the words are changed", [x[2] for x in w]))
+        self.assertEqual(self.undo(it)[0], 200)
+        self.assertEqual(lines_of(self.jid), self.was)
+        say(items(self.jid)[0], "neither", note="something else")            # marked, with the old words
+        self.assertTrue(lines_of(self.jid)[1]["weak"])
+        self.assertEqual(self.undo(it)[0], 200)
+        self.assertEqual(lines_of(self.jid), self.was)
+        say(items(self.jid)[0], "a")
+        self.assertEqual((lines_of(self.jid), items(self.jid)), (self.was, []))
+
+    def test_a_line_that_isnt_sung(self):
+        ask(self.jid, line=2, words=[])
+        it, = items(self.jid)
+        self.assertEqual((it["mode"], it["options"][1]["words"]), ("drop", []))
+        r = say(it, "b")
+        self.assertEqual((r["item"]["line"], [x["words"] for x in lines_of(self.jid)]), (None, [x["words"] for k, x in enumerate(self.was) if k != 1]))
+        self.assertEqual(self.undo(it)[0], 200)
+        self.assertEqual(lines_of(self.jid), self.was)
+
+    def test_a_missing_line(self):
+        w = [[30.0, 30.4, "one"], [30.5, 31.0, "more"]]
+        ask(self.jid, words=w, like=1)
+        it, = items(self.jid)
+        self.assertEqual((it["mode"], it["options"][0]["words"], it["line"], "like" in it), ("new", [], None, False))
+        say(it, "neither")                                                   # nothing to mark
+        self.assertEqual(lines_of(self.jid), self.was)
+        self.assertEqual(self.undo(it)[0], 200)
+        r = say(items(self.jid)[0], "b")
+        now = lines_of(self.jid)
+        self.assertEqual((len(now), r["item"]["line"]), (len(self.was) + 1, next(k for k, x in enumerate(now) if x["words"] == w) + 1))
+        self.assertEqual(self.undo(it)[0], 200)
+        self.assertEqual(lines_of(self.jid), self.was)
+        # somebody types the line in meanwhile: the card goes
+        ls = self.was + [dict(self.was[0], words=[[30.2, 30.5, "one"], [30.6, 31.0, "more"]])]
+        self.assertEqual(api("POST", f"/api/jobs/{self.jid}/lines", {"lines": ls}, headers=ME)[0], 200)
+        self.assertEqual(items(self.jid), [])
+        self.assertEqual(reviews.get(it["id"])["closed"], "the line is there now")
+
+    def test_a_missing_line_at_many_places(self):
+        w = lambda t: [[t, t + 0.4, "la"], [t + 0.5, t + 1, "la"]]
+        ask(self.jid, 400, words=w(30), more=[[]])
+        ask(self.jid, words=w(30), more=[w(34), w(38)], like=1)
+        it, = items(self.jid)
+        self.assertEqual(say(it, "b")["item"]["answer"]["applied"], "3 lines are in the song")
+        self.assertEqual([x["words"] for x in lines_of(self.jid)][-3:], [w(30), w(34), w(38)])
+        self.assertFalse(lines_of(self.jid)[-1].get("backing"))
+        self.assertEqual(self.undo(it)[0], 200)
+        self.assertEqual(lines_of(self.jid), self.was)
+
+    def test_a_missing_echo(self):
+        ask(self.jid, words=[[30, 31, "echo"]], backing=True)
+        it, = items(self.jid)
+        say(it, "b")
+        self.assertTrue(lines_of(self.jid)[-1]["backing"])
+        self.assertEqual(self.undo(it)[0], 200)
+        self.assertEqual(lines_of(self.jid), self.was)
+
+    def test_the_line_moves_while_the_card_waits(self):
+        ask(self.jid, line=2, words=[])
+        it, = items(self.jid)
+        move(self.jid, 1, 0.5, headers=ME)
+        say(it, "b", 409)
+        self.assertEqual(items(self.jid), [])
+
+    def test_nonsense(self):
+        for b in ({"line": 99, "words": []}, {"words": []}, {"line": 1, "words": self.was[0]["words"]}, {"words": [[5, 4, "x"]]},
+                  {"words": [[1, 2, " "]]}, {"line": 1, "words": [["a"]]}, {"words": [[1, 2, "x"]], "like": 0}):
+            ask(self.jid, 400, **b)
+
+
 class Review(unittest.TestCase):
     def test_moved_by_ks_then_person_answers(self):
         jid = make_song()
