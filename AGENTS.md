@@ -137,8 +137,8 @@ You can't listen, but the Studio can, and it can draw what it hears:
   into them. On a line marked ⚠, fix the boundary (the line before's end, then the line's start) when the heard words
   or the melody row show the singing starts earlier (by up to about 2 s: one clear signal is enough). Moving it later,
   or by more than about 2 s, needs two signals; otherwise leave a `check:` note.
-- Leave lines that aren't marked ⚠ alone (chorus repeats too) unless they are off by 2 s or more and two signals agree,
-  or the person said they're wrong: smaller moves there are nearly always mistakes. `ks align` is a second opinion: not on chorus openers after a held
+- Leave lines that aren't marked ⚠ alone (chorus repeats too) unless they are off by 3 s or more and two signals agree,
+  their whole section moves, or the person said they're wrong: smaller moves there are nearly always mistakes. `ks align` is a second opinion: not on chorus openers after a held
   note, duet replies or repeated lines.
 - `ks frame SONG --line N`: the video frame with the lyrics as players show them.
 - After editing, run `ks check` again. If the Studio couldn't follow the song by ear (few or no heard words), judge

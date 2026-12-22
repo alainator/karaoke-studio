@@ -16,11 +16,17 @@ or a unique piece of "Artist - Title". `ks whoami` says what your key allows.
   early is within the studio's tolerance. The next line may already show while the current one is sung.
 - A line should stay up long enough to sing along (its last word ends where the singing of it ends).
 - Perfect word-by-word timing isn't the goal: up a little early and up long enough so people can sing along.
-- **Leave a line that isn't marked ⚠ alone, unless it is off by 2 seconds or more** and two signals agree (heard words,
-  picture, `ks align`). A smaller difference on an unmarked line is nearly always the evidence being wrong, not the line: in a
-  blind listening test of 20 such moves (19 on unmarked lines) a person never preferred the agent's timing.
-  This goes for chorus repeats and the line next to one you fix, too. The exception is a line the person told you is
-  wrong.
+- **Leave a line that isn't marked ⚠ alone, unless it is off by 3 seconds or more** and two signals agree (heard words,
+  picture, `ks align`), or its whole section moves together. Smaller differences there are nearly always the evidence
+  being wrong, not the line. Measured against a person's own fixes on 64 songs (290 such moves), moves of unmarked lines were
+  right 14 % of the time under 1.5 s, half the time between 1.5 and 3 s, and 84 % from 3 s on. This goes for chorus repeats
+  and the line next to one you fix, too. The exception is a line the person told you is wrong.
+- **Most ⚠ marks are false alarms** (on those songs the person kept two marked lines in three as they were), so "looks fine"
+  is a good result. "late: the singing starts..." is usually real: check those first. "not heard here" is usually an ad-lib,
+  a held note or a word the transcriber missed.
+- Go for the lines that are FAR off first (a section on the wrong side of a break, a chorus the video skips): moves of 1.5 s
+  or more on marked lines were right 92 % of the time, 0.6-1.5 s 70 %, and under 0.6 s half the time: nobody hears those, so
+  don't make them.
 - On a line marked ⚠: moving it earlier by up to about 2 s takes one clear signal (heard words, or the stripes / melody
   row in the picture); moving it later, or by more than about 2 s, takes two. Otherwise leave a note.
 - The person does the final touches; your job is to get it close and to say what you weren't sure about.
@@ -93,12 +99,12 @@ or a unique piece of "Artist - Title". `ks whoami` says what your key allows.
   `ks alt-lyrics` won't help. It is a late **boundary**: the line before's held last note was stretched over this
   line's singing. Look where its first words are heard (`ks heard`) and where the melody row starts its first note
   after the held one (a white tick, a pitch jump). If the line is marked ⚠ and either shows it starts earlier (by up to
-  about 2 s), move the boundary there (not marked: the 2-second rule above): the line before's end first, then this
+  about 2 s), move the boundary there (not marked: the 3-second rule above): the line before's end first, then this
   line's start (`ks stretch SONG N-1 --end T-0.05; ks stretch SONG N --start T`). `ks align SONG N` can confirm, but
   don't wait for it (see above for when to ignore it). If nothing shows where it starts, leave it and note it (`ks note SONG N "check: ..."`).
 - **A repeated chorus**: when a chorus (or any repeated) line was late, find the same line in every repeat
   (`ks show SONG`) and check the ones marked ⚠ the same way, each at its own heard start. Leave unmarked repeats
-  alone unless they are off by 2 s or more: being late in one chorus doesn't make the others late.
+  alone unless they are off by 3 s or more: being late in one chorus doesn't make the others late.
 - **A held last note** ending after the block: stretch the end to where the singing stops.
 - **Lyrics with careless timing**: many lines squeezed together, or whole sections misplaced. Line by line is
   slow: `ks alt-lyrics SONG` scores every LRCLIB copy against what's heard; a copy that fits clearly better (for
@@ -110,6 +116,8 @@ or a unique piece of "Artist - Title". `ks whoami` says what your key allows.
   delete the lines whose words aren't sung anywhere in the video (check the picture first), then `ks fill-orig SONG`
   for the original-script rows. These are the song's own lyric lines, so this isn't changing words. `ks alt-lyrics`
   can't help with a cut like this, because every copy of the lyrics has the full song.
+- A word heard "a bit earlier" right after a pause is a trap: the transcriber stretches the first word after a gap back over
+  the silence. If its heard span is long (over a second), the voice comes in near its END: look for the stripes.
 - Heard words can belong to backing vocals or a second singer; check against the line's own words and its
   neighbours before moving anything onto them.
 - Don't move a line onto the singing of a neighbouring line; if two lines compete for one phrase, the lyrics
