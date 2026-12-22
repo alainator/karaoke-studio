@@ -306,6 +306,14 @@ class _Fonts:
         f = self._wide(text)
         return self._use(f, text) if f else None
 
+    def cut(self, text, family):
+        """The font for a word with Chinese, Japanese or Korean letters that its row's font (family) lacks: the cut of the
+        lyric font that has them all (a Korean word in a Japanese song), or None. (Left alone, the renderer takes the
+        TV's thin fallback font for them, not the other heavy font in the same file.)"""
+        row = next((f for f in [*self.heavy, self.wide] if f and f.family == family), None)
+        lacks = [c for c in text if _is_cjk_text(c) and not row.has(c)] if row else []
+        return next((f.family for f in self.heavy if all(f.has(c) for c in lacks)), None) if lacks else None
+
     def heavy_chars(self, texts):
         """The characters the heavy font is embedded with: all there are, or what Noto Sans leaves to it."""
         if not self.wide:
@@ -366,9 +374,12 @@ def _lines_of(pieces, widths, maxw):
     return [list(range(b[i], b[i + 1])) for i in range(len(b) - 1)], (100 if wid <= maxw else max(60, int(maxw / wid * 100)))
 
 
-def _script_runs(text, families, main):
+def _script_runs(text, families, main, cut=None):
     """clean(text), with the letters of scripts the main font lacks (Thai, Devanagari…) set in their own embedded font
-    and the rest back in the main font."""
+    and the rest back in the main font. cut: _Fonts.cut, for a word another cut of the lyric font has."""
+    other = cut(text, main) if cut else None
+    if other:
+        return "{\\fn" + other + "}" + clean(text) + "{\\fn" + main + "}"
     if not families:
         return clean(text)
     out, cur = [], None
@@ -385,7 +396,7 @@ def _script_runs(text, families, main):
     return s[len("{\\fn" + main + "}"):] if s.startswith("{\\fn" + main + "}") else s
 
 
-def _row_text(pieces, groups, lead_cs, kt, base_fill, families=None, main=None):
+def _row_text(pieces, groups, lead_cs, kt, base_fill, families=None, main=None, cut=None):
     """ASS text for one row: the lead-in wait, then each piece with its sweep time and colour, broken into lines.
     A piece may carry the parts of a word sung in syllables (syllables.ass_parts): those are written one after the
     other with no space, a held one with kf (it fills while it's held, even when the row uses k)."""
@@ -411,9 +422,9 @@ def _row_text(pieces, groups, lead_cs, kt, base_fill, families=None, main=None):
             if parts:  # its pieces joined, each lit at its own time; the colour goes on the first
                 for q, (pt, pcs, kind) in enumerate(parts):
                     ptag = "k" if kind == "gap" else "kf" if kind == "held" else kt
-                    out.append(f"{{{col if q == 0 else ''}\\{ptag}{pcs}}}{_script_runs(pt, families, main) if pt else ''}")
+                    out.append(f"{{{col if q == 0 else ''}\\{ptag}{pcs}}}{_script_runs(pt, families, main, cut) if pt else ''}")
                 continue
-            out.append(f"{{{col}\\{kt}{cs}}}{_script_runs(text, families, main)}")
+            out.append(f"{{{col}\\{kt}{cs}}}{_script_runs(text, families, main, cut)}")
         if gi + 1 < len(groups):
             out.append("\\N")
     return "".join(out)
@@ -650,7 +661,7 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
             font = r["fam"] or (F.cjk if F.wide and r["kind"] != "words" else F.main)
             head = f"{{\\an{an}\\pos({x},{round(y)}){fx}\\fs{r['size']}{fc}{fn}{extra}}}"
             events.append((show, f"Dialogue: 0,{ts(show)},{ts(hide)},{style},,0,0,0,,{head}"
-                                 f"{_row_text(r['pieces'], r['groups'], lead_cs, sweep, base_fill, families, font)}"))
+                                 f"{_row_text(r['pieces'], r['groups'], lead_cs, sweep, base_fill, families, font, F.cut)}"))
             return
         # a line with words from right to left: drawn whole, the light cut out of it (rtl.py)
         fs, f = rtl["fs"], rtl["font"]
@@ -817,7 +828,7 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
     def name_text(txt, f):
         if RTL.has_rtl(txt) and RTL.base_rtl(txt):
             return RTL.RLE + clean(txt) + RTL.PDF
-        return clean(txt) if f else _script_runs(txt, families, F.main)
+        return clean(txt) if f else _script_runs(txt, families, F.main, F.cut)
 
     if st.get("cards", True) and lead_idx:
         back_spans = [(segs[i][0][0] - BACK_LEAD, segs[i][-1][1] + BACK_LINGER) for i in range(len(lines)) if lines[i].get("backing")]

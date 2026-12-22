@@ -72,6 +72,7 @@ class Fonts(unittest.TestCase):
     def stand_ins(self):
         at = lambda n: os.path.join(F.FONT_DIR, n)
         make_font(at("NotoSansJP-Black.otf"), "Noto Sans JP Black", ASCII + "éü♪●らだ…", asc=1160, desc=288)
+        make_font(at("NotoSansKR-Black.otf"), "Noto Sans KR Black", ASCII + "\ub77c\ub2e4", asc=1160, desc=288)
         make_font(at("NotoSans-Black.ttf"), "Noto Sans Black", ASCII + "éüłęğışіїйла…", asc=1124, desc=395)
         make_font(at("NotoSansArabic-Black.ttf"), "Noto Sans Arabic Blk", ASCII + R.NBSP + "لانو،", asc=1431, desc=738)
         make_font(at("NotoSansHebrew-Black.ttf"), "Noto Sans Hebrew Black", ASCII + R.NBSP + "לה", asc=1068, desc=292)
@@ -125,6 +126,14 @@ class Songs(Fonts):
         ass = self.ass(line(20, "ła", "da", orig="らだ"), mode="both")
         self.assertEqual((self.used(ass, "Orig"), self.used(ass, "Main")), ({"Noto Sans JP Black"}, {"Noto Sans Black"}))
         self.assertTrue({"ら", "だ"} <= carried(ass)["Noto Sans JP Black"])
+
+    def test_a_korean_line_in_a_japanese_song(self):
+        ass = self.ass(line(20, "la", "da", orig="\u3089\u3060"), line(30, "la", "la", "da", orig="\ub77c \ub77c la"), mode="both")
+        self.assertEqual(set(carried(ass)), {"Noto Sans JP Black", "Noto Sans KR Black"})
+        a, b = [l for l in ass.splitlines() if ",Orig," in l and l.startswith("Dialogue")]
+        self.assertNotIn("\\fn", a)
+        self.assertEqual(b.count("{\\fnNoto Sans KR Black}\ub77c"), 2)          # its words, not the renderer's thin stand-in
+        self.assertIn("{\\fnNoto Sans JP Black}{\\kf", b)                       # and the rest in the lyric font
 
     def test_only_the_title_needs_it(self):
         ass = self.ass(line(20, "la", "da"), artist="Dağ")
