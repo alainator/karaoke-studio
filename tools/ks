@@ -283,10 +283,14 @@ def line_no(lines, n):
 AS_IS = [False]   # --as-is: keep the words exactly as given (else the Studio puts a moved line's words on the singing)
 
 
-def edit(job, change, what, read_at=None):
-    """read_at: the song's "edited" time that belongs to what `change` is based on, when that was read earlier than now."""
+NOW = object()
+
+
+def edit(job, change, what, read_at=NOW):
+    """read_at: the song's "edited" time that belongs to what `change` is based on, when that was read earlier than now
+    (None is a real one: a song nobody has edited yet)."""
     jid = job["id"]
-    before_edit = call(f"/api/jobs/{jid}")["edited"] if read_at is None else read_at
+    before_edit = call(f"/api/jobs/{jid}")["edited"] if read_at is NOW else read_at
     d = get_lines(job)
     lines, cast, off = d["lines"], d.get("cast") or [], d.get("offset") or 0.0
     old = json.loads(json.dumps(lines))
@@ -446,7 +450,8 @@ def cmd_show(a):
         a0, b0 = span(l)
         mark = "⚠" if l.get("weak") else ("✓" if l.get("ok") else " ")
         who = f" s{l['singer']}" if l.get("singer") else (f" m{','.join(map(str, l['members']))}" if l.get("members") else "")
-        print(f"{i + 1:3} {mark} {fmt(a0 + off)}-{fmt(b0 + off)}{' (backing)' if l.get('backing') else ''}{who}  {marked_text(l)}")
+        print(f"{i + 1:3} {mark} {fmt(a0 + off)}-{fmt(b0 + off)}{' (backing)' if l.get('backing') else ''}{who}  {marked_text(l)}"
+              + ("   [words timed by hand]" if l.get("timed") else ""))
         if l.get("orig"):
             print(f"      {l['orig']}")
         if l.get("weak") and l.get("why"):
@@ -624,18 +629,22 @@ def cmd_fit(a):
     if not a.n:
         for x in off:
             w = max((y for y in x["words"][1:] if y["heard"] is not None and y["agree"] >= 2), key=lambda y: abs(y["heard"] - y["now"]), default=None)
-            print(f"{x['line']:3}  the line {x['shift']:+.2f} s, worst word {x['most']:.2f} s" + (f" (word {x['words'].index(w) + 1}: lights at {fmt(w['now'] + shown)}, sung at {fmt(w['heard'] + shown)})" if w else "")
+            print(f"{x['line']:3}  {'(timed by hand: leave it unless you hear it) ' if x.get('timed') else ''}the line {x['shift']:+.2f} s, worst word {x['most']:.2f} s" + (f" (word {x['words'].index(w) + 1}: lights at {fmt(w['now'] + shown)}, sung at {fmt(w['heard'] + shown)})" if w else "")
                   + f"  score {x['score']:.2f}" + ("" if x["fit"] else "  (it isn't sure where all the words go: look first)"))
         unsure = sum(1 for x in r["lines"] if not x["sure"])
         print(f"{len(off)} of {len(r['lines'])} lines have words a person would hear as off; {unsure} it can't tell"
               + (f"; no time for the last {r['of'] - len(r['lines'])}" if r["of"] > len(r["lines"]) else "") + ". Fix them with ks fit SONG N ...")
         return
-    todo = {x["line"]: x["fit"] for x in r["lines"] if x["fit"]}
+    hand = [x["line"] for x in r["lines"] if x.get("timed") and x["fit"] and not a.hand]
+    todo = {x["line"]: x["fit"] for x in r["lines"] if x["fit"] and x["line"] not in hand}
     for x in r["lines"]:
         print(f"line {x['line']}  score {x['score']:.2f}" + ("" if x["sure"] else "  (not sure)"))
         for k, y in enumerate(x["words"]):
             to = x["fit"][k][0] if x["fit"] else y["now"]
             print(f"   {y['word'][:16]:16} lights {fmt(y['now'] + shown)}  heard {fmt(y['heard'] + shown) if y['heard'] is not None else '   -   '}  ({y['score'] or 0:.2f})" + (f"  -> {fmt(to + shown)}" if abs(to - y["now"]) >= 0.05 else ""))
+    if hand:
+        print(f"line{'s' if len(hand) != 1 else ''} {', '.join(map(str, hand))}: somebody timed these words by hand, so they stay "
+              "(--hand places them anyway; do that only when you hear or see that they're off)")
     if not todo or a.dry:
         print("nothing changed" + (" (--dry)" if todo else ": the words are there already, or it isn't sure"))
         return
@@ -1564,7 +1573,7 @@ def main():
             s.add_argument("--align", action="store_true", help="also where the aligner puts line N's words (ks align)")
     s = sub.add_parser("align"); s.add_argument("song"); s.add_argument("n", nargs="?")
     s.add_argument("--window", nargs=2, metavar=("START", "END")); s.add_argument("--json", action="store_true"); s.set_defaults(f=cmd_align)
-    s = sub.add_parser("fit"); s.add_argument("song"); s.add_argument("n", nargs="*"); s.add_argument("--dry", action="store_true")
+    s = sub.add_parser("fit"); s.add_argument("song"); s.add_argument("n", nargs="*"); s.add_argument("--dry", action="store_true"); s.add_argument("--hand", action="store_true")
     s.set_defaults(f=cmd_fit)
     s = sub.add_parser("log"); s.add_argument("song"); s.add_argument("-n", type=int, default=40); s.set_defaults(f=cmd_log)
     s = sub.add_parser("search"); s.add_argument("query"); s.set_defaults(f=cmd_search)

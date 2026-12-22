@@ -1023,7 +1023,8 @@ def get_lines(jid: str):
             "offset": job.get("offset", 0.0),
             "can_reset": os.path.exists(job_path(jid, "words.orig.json")),
             "skipped": (job.get("result") or {}).get("skipped", []),
-            "duration": (job.get("result") or {}).get("duration")}
+            "duration": (job.get("result") or {}).get("duration"),
+            "fitting": fits_running(jid)}    # (word fits after a save that are still listening: GET .../fitted/{token})
 
 
 def _valid_lines(raw, duration):
@@ -1215,7 +1216,30 @@ FIT_SECS = 90.0       # ... and about this long (on a busy CPU; nobody waits for
 FIT_LOCK = threading.Lock()
 _fitter = [None]      # the aligner process (wordscore.Worker), one for the whole app
 _fits, _fits_lock = {}, threading.Lock()   # fits after a save: token -> {"jid", "at", "done": Event, "rep"}
-_refits = {}          # per song: [(a line's words before its fit, after)], for a page that still has the old ones
+_refits = {}          # per song: [[a line's words before its fit, after]], for a page that still has the old ones
+
+
+def refits(jid, add=None):
+    """The song's last word fits (kept in its folder: a page may be open longer than the studio runs). add: more of them
+    (under the lock)."""
+    p = job_path(jid, "refits.json")
+    if jid not in _refits:
+        try:
+            _refits[jid] = json.load(open(p))
+        except (OSError, ValueError):
+            _refits[jid] = []
+    if add:
+        _refits[jid] = (_refits[jid] + [[a, b] for a, b in add])[-200:]
+        with open(p + ".tmp", "w") as f:
+            json.dump(_refits[jid], f, ensure_ascii=False)
+        os.replace(p + ".tmp", p)
+    return _refits[jid]
+
+
+def fits_running(jid):
+    """The tokens of this song's word fits that are still listening."""
+    with _fits_lock:
+        return [t for t, x in _fits.items() if x["jid"] == jid and not x["done"].is_set()]
 
 
 def fit_device():
@@ -1357,7 +1381,7 @@ def fit_saved(jid, eid, todo, actor, what):
             if job.get("published") and changed:
                 job["unpublished_changes"] = True
             save(jid, job)
-            _refits[jid] = (_refits.get(jid, []) + [(x["was"], x["words"]) for _, x in put])[-200:]
+            refits(jid, [(x["was"], x["words"]) for _, x in put])
     rep["lines"] = sorted((dict(x, line=next(i for i, y in enumerate(lines) if y is l) + 1) for l, x in put), key=lambda x: x["line"])
     rep["changed"] = len(got) - len(put)
     if put:
@@ -1411,7 +1435,7 @@ def fit_look(jid, job, lines, picks):
     for i, w, sp in zip(picks, ws, heard):
         if sp is None:
             break
-        out.append(dict(wordfit.report(w, sp), line=i + 1, words=[{"word": x[2], "now": x[0], "heard": s and round(s[0], 2),
+        out.append(dict(wordfit.report(w, sp), line=i + 1, timed=bool(lines[i].get("timed")), words=[{"word": x[2], "now": x[0], "heard": s and round(s[0], 2),
                         "score": s and round(s[2], 2), "agree": s[3] if s else 0} for x, s in zip(w, sp)],
                         fit=wordfit.fit(w, sp, False, loud, lang)))
     return out
@@ -1475,7 +1499,8 @@ async def fitted(jid: str, token: str):
 
 def _fit_answer(jid, rep):
     job = load(jid)
-    return {"edited": job.get("edited"), "fit": rep, **({"sound": True} if sound_plan(jid, job) else {})}
+    return {"edited": job.get("edited"), "fit": rep, "unpublished_changes": bool(job.get("published") and job.get("unpublished_changes")),
+            **({"sound": True} if sound_plan(jid, job) else {})}
 
 
 @app.post("/api/jobs/{jid}/lines")
@@ -1495,7 +1520,7 @@ async def put_lines(jid: str, req: Request):
         wp = job_path(jid, "words.json")
         old, old_cast = load_lines(wp), load_cast(wp)
         lines = _valid_lines(b.get("lines"), (job.get("result") or {}).get("duration"))
-        again = wordfit.stale(_refits.get(jid) or [], old, lines, fit)
+        again = wordfit.stale(refits(jid), old, lines, fit)
         wordfit.mark_timed(old, lines)
         cast = b.get("cast")
         cast = [str(x).strip()[:40] for x in cast if str(x).strip()][:8] if isinstance(cast, list) else old_cast
@@ -3935,7 +3960,11 @@ async def publish(jid: str, req: Request):
     check_origin(req)
     b = await req.json()
     await asyncio.to_thread(ready_to_publish, jid)
-    return do_publish(jid, [str(x) for x in b.get("remove", [])], agents.actor_of(req))
+    r = do_publish(jid, [str(x) for x in b.get("remove", [])], agents.actor_of(req))
+    if fits_running(jid):   # (a busy machine: it has waited long enough)
+        r["message"] += "; the words of the lines moved last are still being placed: publish again once they are"
+        r["words_pending"] = True
+    return r
 
 
 def do_publish(jid, remove, actor):

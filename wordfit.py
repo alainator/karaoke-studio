@@ -69,8 +69,11 @@ def spread(texts, start, end):
 
 def laid_out(words):
     """Are they as spread() puts them: nobody and nothing has timed them yet?"""
-    s = spread([x[2] for x in words], words[0][0], words[-1][1] + 0.02)
-    return len(words) >= 2 and all(abs(x[0] - y[0]) <= 0.06 for x, y in zip(s, words))
+    if len(words) < 2:
+        return False
+    w, a = [max(2, len(x[2])) for x in words], words[0][0]     # (spread leaves 8% of the last word free at the end)
+    s = spread([x[2] for x in words], a, a + (words[-1][1] - a) / (1 - 0.08 * w[-1] / sum(w)))
+    return all(abs(x[0] - y[0]) <= 0.06 for x, y in zip(s, words))
 
 
 def same_proportions(a, b):
@@ -100,8 +103,9 @@ def pieces_moved(o, n):
 
 
 def pairs(old, new):
-    """[(old index or None, new index)]: each new line with the old one it was (same words, first the untouched ones,
-    then in order, then the nearest), None for a new one."""
+    """[(old index or None, new index)]: each new line with the old one it was (same words: first the untouched ones, then
+    the ones that were moved or stretched as a whole, the nearest first, then in order), None for a new one. A repeated
+    line that was moved isn't mistaken for its twin that was deleted: the twin's words sit differently."""
     import difflib
     same = lambda o, n: len(o["words"]) == len(n["words"]) and all(
         abs(x[0] - y[0]) <= 0.02 and abs(x[1] - y[1]) <= 0.02 and x[2] == y[2] for x, y in zip(o["words"], n["words"]))
@@ -111,6 +115,11 @@ def pairs(old, new):
         if i is not None:
             out[j] = i
             left.remove(i)
+    for j in [j for j in range(len(new)) if j not in out]:
+        c = [i for i in left if text_of(old[i]) == text_of(new[j]) and same_proportions(old[i]["words"], new[j]["words"])]
+        if c:
+            out[j] = min(c, key=lambda i: abs(old[i]["words"][0][0] - new[j]["words"][0][0]))
+            left.remove(out[j])
     rest = [j for j in range(len(new)) if j not in out]
     sm = difflib.SequenceMatcher(None, [text_of(old[i]) for i in left], [text_of(new[j]) for j in rest], autojunk=False)
     got = [(left[i], rest[j]) for tag, i1, i2, j1, j2 in sm.get_opcodes() if tag == "equal" for i, j in zip(range(i1, i2), range(j1, j2))]
@@ -127,10 +136,25 @@ def pairs(old, new):
     return [(out.get(j), j) for j in range(len(new))]
 
 
+def moved_too(n, left):
+    """A reworded, split or joined line: were the words it shares with the line it was moved or stretched as a whole as
+    well? left: the old lines nothing was paired with."""
+    import difflib
+    key = lambda w: re.sub(r"[\W_]+", "", w[2].casefold())
+    for o in left:
+        sm = difflib.SequenceMatcher(None, [key(w) for w in o["words"]], [key(w) for w in n["words"]], autojunk=False)
+        both = [(o["words"][a + k], n["words"][b + k]) for a, b, size in sm.get_matching_blocks() for k in range(size)]
+        if len(both) >= max(1, 0.5 * len(n["words"])):
+            x, y = zip(*both)
+            return max(abs(p[0] - q[0]) for p, q in both) >= MOVED and (len(both) < 2 or same_proportions(x, y))
+    return False
+
+
 def to_fit(old, new):
     """The new lines (indexes) whose words nobody has placed yet: moved or stretched as a whole, copied, or typed in."""
-    out = []
-    for i, j in pairs(old, new):
+    out, pr = [], pairs(old, new)
+    left = [o for i, o in enumerate(old) if o.get("words") and i not in {i for i, _ in pr}]
+    for i, j in pr:
         n = new[j]
         w = n["words"]
         if n.get("backing") or n.get("timed") or len(w) < 2:
@@ -141,7 +165,8 @@ def to_fit(old, new):
                 # only its end was pulled or pushed (a held last note) and the words before it stayed: nothing to do
                 if not all(abs(x[0] - y[0]) <= 0.02 for x, y in zip(o, w)):
                     out.append(j)
-        elif laid_out(w) or any(text_of(l) == text_of(n) and same_proportions(l["words"], w) for l in old if l.get("words")):
+        elif laid_out(w) or any(text_of(l) == text_of(n) and same_proportions(l["words"], w) for l in old if l.get("words")) \
+                or moved_too(n, left):
             out.append(j)
     return out
 
@@ -163,7 +188,8 @@ def mark_timed(old, new):
 def stale(fits, old, new, on=True):
     """A page that was open while a line's words were fitted still has the ones from before. fits: [(words before, after)],
     the song's last ones. A line sent with exactly those gets the fitted words the song has. Off (on=False: the person
-    wants the words as they are on the page): it keeps its words, which isn't timing them one by one. new is changed in
+    wants the words as they are on the page): it keeps its words, which isn't timing them one by one. A line the client
+    says was timed by hand is just that, also when a word was put back where it was before the fit. new is changed in
     place. Returns the lines (indexes) that were moved on from there: they need a new fit."""
     again = set()
     for was, now in reversed(fits):
@@ -171,7 +197,7 @@ def stale(fits, old, new, on=True):
             continue
         for j, n in enumerate(new):
             w = n["words"]
-            if j in again or [x[2] for x in w] != [x[2] for x in was] or any(same(o["words"], w) for o in old if o.get("words")):
+            if j in again or n.get("timed") is True or [x[2] for x in w] != [x[2] for x in was] or any(same(o["words"], w) for o in old if o.get("words")):
                 continue
             if same(w, was) and on:
                 n["words"] = [list(x) for x in now]

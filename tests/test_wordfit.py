@@ -6,6 +6,7 @@ from unittest import mock
 
 from tests import _env  # noqa: F401  (must come first: throwaway folders)
 from tests.test_agents import api, make_song
+from assgen import save_lines  # noqa: E402
 import app as A  # noqa: E402
 import wordfit as F  # noqa: E402
 import wordscore  # noqa: E402
@@ -68,6 +69,29 @@ class WhichLines(unittest.TestCase):
     def test_repeats_moved_past_each_other(self):
         a, b = shifted(SONG, 0), shifted(SONG, 20)
         self.assertEqual(self.pick([a, b], [b, shifted(SONG, 33)]), [1])
+
+    def test_a_long_last_word_typed_in(self):
+        typed = F.spread(["a", "line", "with", "aaaaaaaaaaaaaaaaaaaaaaaaaah"], 40.0, 47.0)
+        self.assertTrue(F.laid_out(typed))
+        self.assertEqual(self.pick([SONG], [SONG, typed]), [1])
+
+    def test_moved_and_respelled_or_split_in_one_save(self):
+        line = W((10.0, 10.4, "never"), (10.5, 10.9, "gona"), (11.0, 11.3, "tell"), (11.5, 12.0, "you"), (12.2, 12.6, "why"))
+        fixed = [[a, b, "gonna" if w == "gona" else w] for a, b, w in shifted(line, 2)]
+        self.assertEqual(self.pick([line], [fixed]), [0])
+        self.assertEqual(self.pick([line], [[[a, b, "gonna" if w == "gona" else w] for a, b, w in line]]), [])   # only the spelling
+        self.assertEqual(self.pick([line], [line[:3], line[3:]]), [])                  # only split
+        self.assertEqual(self.pick([line], [line[:3], shifted(line[3:], 4)]), [1])     # its second half moved as well
+        a, b = line[:2], line[2:]
+        self.assertEqual(self.pick([a, b], [a + b]), [])                               # only joined
+
+    def test_a_moved_repeat_isnt_its_deleted_twin(self):
+        one = shifted(SONG)
+        two = [[30.0, 30.6, "never"], [31.0, 31.2, "gonna"], [31.3, 31.9, "tell"], [32.6, 33.0, "you"]]
+        new = [{"words": shifted(two, 4)}]
+        F.mark_timed([{"words": one}, {"words": two}], new)
+        self.assertFalse(new[0]["timed"])
+        self.assertEqual(self.pick([one, two], [shifted(two, 4)]), [0])
 
     def test_not_backing_nor_single_words(self):
         self.assertEqual(self.pick([{"words": SONG, "backing": True}], [{"words": shifted(SONG, 2), "backing": True}]), [])
@@ -392,6 +416,33 @@ class WhileItListens(Song):
         api("POST", f"/api/jobs/{self.jid}/lines", {"lines": page}, headers=ME)
         self.assertEqual((self.lines()[0]["words"][1][0], bool(self.lines()[0].get("timed"))), (20.5, False))
 
+    def test_the_studio_restarts_while_a_page_has_the_old_words(self):
+        t = self.begin(shifted(SONG, 10.0))
+        page = self.lines()
+        self.end(t)
+        fitted = self.lines()[0]["words"]
+        A._refits.clear()                                                              # (it only had them in memory)
+        page[1]["words"][0][2] = "new"
+        api("POST", f"/api/jobs/{self.jid}/lines", {"lines": page, "fit": True}, headers=ME)
+        self.assertEqual((self.lines()[0]["words"], self.lines()[0].get("timed")), (fitted, None))
+
+    def test_a_page_opened_meanwhile_hears_about_it(self):
+        t = self.begin(shifted(SONG, 10.0))
+        self.assertEqual(api("GET", f"/api/jobs/{self.jid}/lines")[2]["fitting"], [t])
+        self.end(t)
+        self.assertEqual(api("GET", f"/api/jobs/{self.jid}/lines")[2]["fitting"], [])
+
+    def test_a_publish_that_waited_long_enough_says_so(self):
+        tone(A.job_path(self.jid, "out.mp4"), self.sung)
+        t = self.begin(shifted(SONG, 10.0))
+        real = A.fit_ready
+        with mock.patch.object(A, "fit_ready", lambda jid, wait=0.2: real(jid, 0.2)):
+            st, _, b = api("POST", f"/api/jobs/{self.jid}/publish", {}, headers=ME)
+        self.assertEqual((st, b.get("words_pending"), "publish again" in b["message"]), (200, True, True), b)
+        self.hold.set()
+        st, _, b = api("GET", f"/api/jobs/{self.jid}/fitted/{t}")
+        self.assertTrue(b["unpublished_changes"])
+
     def test_a_publish_waits_for_the_words(self):
         t = self.begin(shifted(SONG, 10.0))
         done = []
@@ -433,7 +484,7 @@ class HandTimed(Song):
         self.assertEqual(code, 0, out)
         self.assertEqual(self.lines()[0]["words"][1][:2], [20.7, 20.82])               # as timed, 0.2 s later
         self.assertTrue(self.lines()[0]["timed"])
-        out, code = self.ks("fit", self.jid, 1)                                        # asked for: placed again
+        out, code = self.ks("fit", self.jid, 1, "--hand")                              # asked for: placed again
         self.assertEqual(code, 0, out)
         self.near(self.lines()[0]["words"][1:], [20.4, 20.64, 21.4])
         self.assertFalse(self.lines()[0].get("timed"))
@@ -473,6 +524,47 @@ class HandTimed(Song):
         self.assertNotEqual(code, 0, out)
         self.assertEqual([F.text_of(l) for l in self.lines()], ["missing line", F.text_of({"words": SONG}), "last"])
 
+    def test_the_same_on_a_song_nobody_edited_yet(self):
+        """Its "edited" time is None, which is a time like any other."""
+        ls = self.lines()
+        ls[0]["words"] = shifted(SONG, 9.9)
+        save_lines(A.job_path(self.jid, "words.json"), ls)
+        self.assertIsNone(A.load(self.jid).get("edited"))
+        real = A.fit_look
+
+        def meanwhile(jid, job, lines, picks):
+            got = real(jid, job, lines, picks)
+            ls = self.lines()
+            ls[0]["words"] = shifted(SONG, 10.4)
+            self.assertEqual(api("POST", f"/api/jobs/{jid}/lines", {"lines": ls}, headers=ME)[0], 200)
+            return got
+        with mock.patch.object(A, "fit_look", meanwhile):
+            out, code = self.ks("fit", self.jid, 1)
+        self.assertIn("409", str(code), out)
+        self.assertEqual(self.lines()[0]["words"][0][0], 20.4)
+
+    def test_ks_fit_leaves_words_timed_by_hand(self):
+        ls = self.lines()
+        ls[0].update(words=[[20.0, 20.2, "never"], [20.8, 20.9, "gonna"], [21.0, 21.2, "tell"], [21.3, 22.0, "you"]], timed=True)
+        api("POST", f"/api/jobs/{self.jid}/lines", {"lines": ls}, headers=ME)
+        self.assertIn("timed by hand", self.ks("show", self.jid)[0])
+        self.assertIn("timed by hand", self.ks("fit", self.jid)[0])
+        out, _ = self.ks("fit", self.jid, 1)
+        self.assertIn("--hand", out)
+        self.assertEqual(self.lines()[0]["words"][1][0], 20.8)
+        self.ks("fit", self.jid, 1, "--hand")
+        self.near(self.lines()[0]["words"], [20.0, 20.4, 20.64, 21.4])
+
+    def test_marking_the_lines_from_before(self):
+        """deploy/mark-hand-timed.py: words that no longer sit as they were made, and not a line moved as a whole."""
+        spec = importlib.util.spec_from_file_location("mark_hand", os.path.join(os.path.dirname(_env.HERE), "deploy", "mark-hand-timed.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        L = lambda *w: [{"words": x} for x in w]
+        hand = [SONG[0], [10.7, 10.95, "gonna"], *SONG[2:]]
+        self.assertEqual(m.hand_timed(L(SONG, shifted(SONG, 30)), L(hand, shifted(SONG, 33))), [0])
+        self.assertEqual(m.hand_timed(L(SONG), L(shifted(SONG, 1, 1.3), F.spread(["typed", "in"], 40, 42))), [])
+
     def test_a_card_follows_its_line(self):
         """An agent moved a line as it was, then put its words on the singing: the person is still asked, about these."""
         self.ks("move", self.jid, 1, "+10", "--as-is")
@@ -506,6 +598,8 @@ class Marks(unittest.TestCase):
         self.assertEqual(F.stale([(was, now)], old, new), set())
         self.assertEqual(([w[0] for w in new[0]["words"]], new[1]), ([w[0] for w in now], chorus))
         self.assertEqual(F.stale([(was, now)], [chorus], [{"words": was}]), set())      # the fit is gone from the song: nothing to keep
+        back = [{"words": [list(w) for w in was], "timed": True}]                      # put back by hand: that's what counts
+        self.assertEqual((F.stale([(was, now)], old, back), back[0]["words"], back[0]["timed"]), (set(), was, True))
 
 
 if __name__ == "__main__":
