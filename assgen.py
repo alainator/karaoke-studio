@@ -10,8 +10,9 @@ words.json, version 2: {"version": 2, "lines": [{"words": [[start, end, "word"],
   [start, end, "dies"]], shown joined and each lit at its own time (syllables.py).
   Version 1 (older jobs) was just the list of word lists.
 """
-import itertools, json, math, os, re
+import itertools, json, math, os, re, unicodedata
 
+import rtl as RTL
 import syllables as SYL
 from romanize import SCRIPT_RE
 
@@ -162,8 +163,15 @@ def scaled(styles, k):
     return "\n".join(out)
 
 
-RTL_RE = re.compile("[\u0590-\u05ff\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff]")
 KANA_RE = re.compile(r"[\u3040-\u30ff]")
+_MARKS_RE = re.compile(r"[\u0300-\u036f]")
+# Latin, Greek and Cyrillic letters beyond plain a-z: the lyric font (a CJK font) lacks many of them
+ACCENTED_RE = re.compile(r"[\u00c0-\u052f\u1d00-\u1fff\u2c60-\u2c7f\ua640-\ua69f\ua720-\ua7ff]")
+
+
+def tidy(text):
+    """A text as it's drawn: a letter with a separate accent as the one letter fonts have, no typed direction marks."""
+    return RTL.plain(unicodedata.normalize("NFC", text) if _MARKS_RE.search(text) else text)
 
 
 LEAD = 2.0    # a line appears up to this long before its first word (when its row is free)
@@ -188,6 +196,7 @@ MB = 52              # bottom margin
 ROW_GAP = 28         # between the two rows
 SUB_GAP = 6          # between the original line and its romanized line
 PITCH = 0.86         # how far apart stacked lines are, as a share of the font size (Noto's line box has room to spare)
+RTL_EM = 1.12        # Arabic and Hebrew letters are this much bigger (at the same size they look smaller than Latin ones)
 # text sizes as pixels per em (the font size in the file is bigger: Noto's line box is 1.448 em)
 EM = {"plain": 68, "romaji": 66, "both_main": 58, "both_orig": 58, "original": 70, "kana": 64, "latin_in_mode": 62,
       "bo_main": 64, "bo_sub": 42}
@@ -215,10 +224,13 @@ def display_modes(lines):
 
 class _Fonts:
     """The fonts a subtitle uses: the main (heavy, embedded) font for everything, or the TV's own Arial and Droid
-    Sans Fallback when it can't be had."""
+    Sans Fallback when it can't be had. A song with accented letters the heavy font lacks has all its Latin, Greek and
+    Cyrillic lines in Noto Sans instead (a word with one letter in another font reads badly). Lines from right to left
+    have their own font (rtl), and a title or a name with letters the main one lacks (other). lyrics: the texts the
+    song's lines show, out of texts (everything there is to draw)."""
 
-    def __init__(self, texts, lang, heavy, embed):
-        self.heavy = []
+    def __init__(self, texts, lang, heavy, embed, lyrics=()):
+        self.heavy, self.wide, self.embed, self.extra = [], None, embed, {}
         if heavy and embed:
             try:
                 from fonts import lyric_fonts
@@ -231,20 +243,78 @@ class _Fonts:
             self.bold = 0 if m.family.lower().endswith(("black", "heavy", "extrabold")) else -1
             self.measure_main = self.measure_cjk = m
             self.others = self.heavy[1:]
+            self.wide = self._wide("".join(lyrics))
+            if self.wide:
+                self.main, self.measure_main, self.others = self.wide.family, self.wide, self.heavy
+                self._use(self.wide, "".join(texts))
         else:
-            try:
-                from fonts import classic_fonts
-                arial, droid = classic_fonts()
-            except Exception:
-                arial = droid = None
+            arial, droid = self._classic()
             self.main, self.cjk, self.bold = "Arial", "Droid Sans Fallback", -1
             self.measure_main, self.measure_cjk = arial, droid
             self.others = [x for x in (droid,) if x]
 
-    def size(self, em, cjk=False):
+    @staticmethod
+    def _classic():
+        try:
+            from fonts import classic_fonts
+            return classic_fonts()
+        except Exception:
+            return None, None
+
+    def _wide(self, text):
+        """Noto Sans, for a text with accented letters the main heavy font lacks; None when it needs none."""
+        lacks = {c for c in text if ACCENTED_RE.match(c) and not self.heavy[0].has(c)} if self.heavy else None
+        if not lacks:
+            return None
+        from fonts import wide_font
+        f = wide_font()
+        return f if f and any(f.has(c) for c in lacks) else None
+
+    def _use(self, f, text):
+        self.extra.setdefault(f.path, (f, set()))[1].update(text)
+        return f
+
+    def rtl(self, text):
+        """The font of a line with Arabic or Hebrew letters: the heavy one for its script, or the TV's Arial (for the
+        classic look, and when the heavy one can't be had); None when there's no font file to measure with either."""
+        arial = self._classic()[0]
+        if self.embed and (self.heavy or not (arial and all(arial.has(c) for c in text if RTL.has_rtl(c)))):
+            from fonts import rtl_font
+            f = rtl_font(text)
+            if f:
+                pairs = "".join(p for p in ("()", "[]", "<>", "\u00ab\u00bb", "\u2039\u203a") if p[0] in text or p[1] in text)
+                return self._use(f, text + RTL.NBSP + pairs)   # (a bracket is drawn as the other one of its pair)
+        return arial
+
+    def other(self, text):
+        """The font a title or a name needs instead of the main one, or None."""
+        if RTL.has_rtl(text):
+            return self.rtl(text)
+        if self.wide:  # (a Chinese title in a song set in Noto Sans)
+            return self.heavy[0] if _is_cjk_text(text) else None
+        f = self._wide(text)
+        return self._use(f, text) if f else None
+
+    def heavy_chars(self, texts):
+        """The characters the heavy font is embedded with: all there are, or what Noto Sans leaves to it."""
+        if not self.wide:
+            return "".join(texts)
+        return "♪●0123456789 " + "".join(t if _is_cjk_text(t) else "".join(c for c in t if not self.wide.has(c)) for t in texts)
+
+    def size(self, em, cjk=False, font=None):
         """ASS font size for this many pixels per em."""
-        m = self.measure_cjk if cjk else self.measure_main
+        m = font or (self.measure_cjk if cjk else self.measure_main)
         return round(em * (m.height / m.upem if m else 1.15))
+
+    def em(self, size, cjk=False):
+        """Pixels per em at this ASS font size (not rounded: size() of it is the size again)."""
+        m = self.measure_cjk if cjk else self.measure_main
+        return size / (m.height / m.upem if m else 1.15)
+
+    def descent(self, size, cjk=False, font=None):
+        """How far below the letters' base line the font's box ends (libass puts a line by its box)."""
+        m = font or (self.measure_cjk if cjk else self.measure_main)
+        return size * (m.descent / m.height if m else 0.2)
 
     def width(self, text, size, cjk=False):
         m = self.measure_cjk if cjk else self.measure_main
@@ -304,10 +374,10 @@ def _script_runs(text, families, main):
     return s[len("{\\fn" + main + "}"):] if s.startswith("{\\fn" + main + "}") else s
 
 
-def _row_text(pieces, groups, lead_cs, kt, base_fill, families=None, main=None, held_kt=None):
+def _row_text(pieces, groups, lead_cs, kt, base_fill, families=None, main=None):
     """ASS text for one row: the lead-in wait, then each piece with its sweep time and colour, broken into lines.
     A piece may carry the parts of a word sung in syllables (syllables.ass_parts): those are written one after the
-    other with no space, a held one with held_kt (kf: it fills while it's held, even when the row uses k)."""
+    other with no space, a held one with kf (it fills while it's held, even when the row uses k)."""
     out = [f"{{\\k{lead_cs}}}"]
     cur = base_fill
     for gi, grp in enumerate(groups):
@@ -329,13 +399,30 @@ def _row_text(pieces, groups, lead_cs, kt, base_fill, families=None, main=None, 
                 cur = fill
             if parts:  # its pieces joined, each lit at its own time; the colour goes on the first
                 for q, (pt, pcs, kind) in enumerate(parts):
-                    ptag = "k" if kind == "gap" else (held_kt or kt) if kind == "held" else kt
+                    ptag = "k" if kind == "gap" else "kf" if kind == "held" else kt
                     out.append(f"{{{col if q == 0 else ''}\\{ptag}{pcs}}}{_script_runs(pt, families, main) if pt else ''}")
                 continue
             out.append(f"{{{col}\\{kt}{cs}}}{_script_runs(text, families, main)}")
         if gi + 1 < len(groups):
             out.append("\\N")
     return "".join(out)
+
+
+def plan_rows(starts, ends, leads):
+    """When each main line shows and hides, and in which row (0 the upper one, 1 the lower one): (shows, hides, rows)."""
+    shows, hides = [], []
+    for n, (start, end) in enumerate(zip(starts, ends)):
+        show = start - leads[n]
+        if n >= 2:
+            show = max(show, hides[n - 2] + 0.05)   # the row it reuses must be free
+        if n >= 1:
+            show = max(show, starts[n - 1] - 0.2)  # don't appear before the previous line starts
+        shows.append(max(0.0, min(show, start)))
+        # stay up after the last word for as long as the row is free (the line after next needs it before it
+        # starts): timing that is a little early, or a held last note, still leaves the words there to sing
+        free = starts[n + 2] - leads[n + 2] - 0.05 if n + 2 < len(starts) else end + LINGER
+        hides.append(max(end + 0.4, min(end + LINGER, free)))
+    return shows, hides, [n % 2 for n in range(len(starts))]
 
 
 def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embed_fonts=True, title=None, artist=None,
@@ -357,13 +444,14 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
     elif mode not in modes:
         mode = "both" if mode != "romaji" else "romaji"
     japanese = "kana" in modes
+    has_orig = lambda i: bool(lines[i]["orig"]) and mode not in ("plain", "romaji")   # (this mode shows its original line)
     k = ax = 1.0
     if video_size and video_size[0] and video_size[1]:
         k = max(0.7, min(1.0, (video_size[0] / video_size[1]) / (16 / 9)) ** 0.5)
         # libass spreads the 1920 x-units over the video's width but keeps letters their shape: on a video narrower than
         # 16:9 every letter takes this many times more x-units (fewer on a wider one)
         ax = (16 / 9) / (video_size[0] / video_size[1])
-    segs = [[(a + offset, b + offset, w) for a, b, w in l["words"]] for l in lines]
+    segs = [[(a + offset, b + offset, tidy(w)) for a, b, w in l["words"]] for l in lines]
 
     # what each line shows: the original line split per word (and its kana), for the modes that light it up
     from lyricmap import line_maps
@@ -390,11 +478,15 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
                     pos += len(piece)
                 spans[i] = cut
     title = title_shown
+    spans = [x and [tidy(p) for p in x] for x in spans]
 
     # fonts: the heavy lyric font (subset of every character any mode of this song shows), plus Noto fonts for
     # scripts it lacks (Devanagari, Thai…)
-    all_text = [o or "" for o in shown] + [w for l in lines for _, _, w in l["words"]] + \
+    all_text = [tidy(o or "") for o in shown] + [w for ws in segs for _, _, w in ws] + \
                ["".join(x) for x in kanas if x] + [title or "", artist or "", "♪●0123456789 "] + list(cast or [])
+    # what the lines show in this mode: does the lyric font have all of its letters?
+    drawn = [w for i, ws in enumerate(segs) for _, _, w in ws if mode in ("both", "both_original") or not has_orig(i)] + \
+            ["".join(kanas[i] if mode == "kana" and kanas[i] else spans[i]) for i in range(len(lines)) if has_orig(i)]
     font_lang = lang
     if lang in ("zh", "yue"):
         try:
@@ -402,16 +494,12 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
             font_lang = HZ.font_lang(lang, script)
         except Exception:
             pass
-    F = _Fonts(all_text, font_lang, st.get("font", "heavy") != "classic", embed_fonts)
-    font_lines, families = [], {}
+    F = _Fonts(all_text, font_lang, st.get("font", "heavy") != "classic", embed_fonts, drawn)
+    script_fonts, families = "", {}
     if embed_fonts:
         try:
-            from fonts import embed_for, embed_fonts as embed_heavy
-            sec, families = embed_for(all_text)
-            if F.heavy:
-                font_lines += embed_heavy(F.heavy, "".join(all_text))
-            if sec:
-                font_lines += sec.split("\n", 1)[1].rstrip("\n").split("\n")
+            from fonts import embed_for
+            script_fonts, families = embed_for(all_text)
         except Exception:
             pass
 
@@ -443,7 +531,7 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
             cs = max(1, round((nxt - a) * 100))
             t = w + (" " if j + 1 < len(words) else "") if kind == "words" else (spans[i][j] if kind == "orig" else kanas[i][j])
             if syl and syl[j]:
-                parts = [list(x) for x in SYL.ass_parts((a, b, w), [(x + offset, y + offset, pt) for x, y, pt in syl[j]], nxt)]
+                parts = [list(x) for x in SYL.ass_parts((a, b, w), [(x + offset, y + offset, tidy(pt)) for x, y, pt in syl[j]], nxt)]
                 if t.endswith(" "):
                     q = max(k for k, x in enumerate(parts) if x[0])
                     parts[q][0] += " "
@@ -458,10 +546,10 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
         """The rows line i shows, top to bottom: [(kind, pieces, size, cjk, family override)]."""
         l, words = lines[i], segs[i]
         fills = word_fills(l)
-        has = bool(l["orig"])
-        fam = None  # (letters of scripts the main font lacks get their font in _script_runs)
         cjk_o = _is_cjk_text(l["orig"])
-        if mode in ("plain", "romaji") or not has:
+        # (letters of scripts the main font lacks get their font in _script_runs)
+        fam = F.main if F.wide and not cjk_o else None
+        if not has_orig(i):
             return [("words", row_pieces(i, "words", words, fills), sz(em_solo), False, None)]
         if mode == "both":
             return [("orig", row_pieces(i, "orig", words, fills), sz(em_top, cjk_o), cjk_o, fam),
@@ -473,18 +561,70 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
             return [("kana", row_pieces(i, "kana", words, fills), sz(em_main, True), True, None)]
         return [("orig", row_pieces(i, "orig", words, fills), sz(em_main, cjk_o), cjk_o, fam)]
 
+    # is the song written from right to left: its words, its original lines?
+    song_rtl = {"words": RTL.mostly_rtl(w for ws in segs for _, _, w in ws), "orig": RTL.mostly_rtl(shown)}
+
+    def rtl_row(text, kind, size, cjk):
+        """How a row with Arabic or Hebrew letters is drawn (rtl.py): which way it runs, its font and what measures it."""
+        f, base = F.rtl(text), RTL.base_rtl(text, song_rtl.get(kind))
+        grow = RTL_EM if base else 1   # (a Latin line with a few such words stays as big as the other lines)
+        fs = F.size(F.em(size, cjk) * grow, font=f) if f else round(size * grow)
+        return {"base": base, "font": f, "fs": fs, "grow": grow,
+                "measure": lambda t, r=False: (f.shaped(t, fs, r) if f else F.width(t, fs, cjk)) * ax}
+
     def layout(rows):
         """Each row broken into lines that fit, with its width (of its first line) and height."""
         out = []
         for kind, pieces, size, cjk, fam in rows:
-            widths = [width(p[0], size, cjk) for p in pieces]
+            text = "".join(p[0] for p in pieces)
+            rtl = rtl_row(text, kind, size, cjk) if RTL.has_rtl(text) else None
+            widths = [rtl["measure"](p[0], RTL.has_rtl(p[0])) if rtl else width(p[0], size, cjk) for p in pieces]
             groups, sx = _lines_of(pieces, widths, maxw)
             first_w = sum(widths[x] for x in groups[0]) * sx / 100
             if len(groups) > 1:  # a broken line's last piece loses its trailing space
-                first_w -= width(pieces[groups[0][-1]][0][len(pieces[groups[0][-1]][0].rstrip()):], size, cjk) * sx / 100
+                last = pieces[groups[0][-1]][0]
+                tail = last[len(last.rstrip()):]
+                first_w -= (rtl["measure"](tail) if rtl else width(tail, size, cjk)) * sx / 100
             out.append({"kind": kind, "pieces": pieces, "size": size, "cjk": cjk, "fam": fam, "groups": groups,
-                        "sx": sx, "first_w": first_w, "h": size * PITCH * len(groups)})
+                        "sx": sx, "first_w": first_w, "h": size * PITCH * len(groups) * (rtl["grow"] if rtl else 1), "rtl": rtl})
         return out
+
+    events = []
+
+    def draw(r, style, an, x, y, show, hide, start, base_fill, extra=""):
+        """The events of one row of a line, its words lighting up as they're sung. y: its bottom."""
+        lead_cs = round((start - show) * 100)
+        fx = "" if r["sx"] == 100 else "\\fscx%d" % r["sx"]
+        rtl = r["rtl"]
+        if not rtl:
+            fc = "" if base_fill is None else "\\1c" + base_fill
+            fn = "\\fn" + r["fam"] if r["fam"] else ""
+            font = r["fam"] or (F.cjk if F.wide and r["kind"] != "words" else F.main)
+            head = f"{{\\an{an}\\pos({x},{round(y)}){fx}\\fs{r['size']}{fc}{fn}{extra}}}"
+            events.append((show, f"Dialogue: 0,{ts(show)},{ts(hide)},{style},,0,0,0,,{head}"
+                                 f"{_row_text(r['pieces'], r['groups'], lead_cs, sweep, base_fill, families, font)}"))
+            return
+        # a line with words from right to left: drawn whole, the light cut out of it (rtl.py)
+        fs, f = rtl["fs"], rtl["font"]
+        tags = f"{fx}\\fs{fs}" + (f"\\fn{f.family}" if f else "") + extra
+        y += F.descent(fs, font=f) - F.descent(r["size"], r["cjk"])   # (on the same base line as any other row's letters)
+        t = round(show, 2) + lead_cs / 100
+        for g, grp in enumerate(r["groups"]):
+            texts, words = [], []
+            for pi in grp:
+                text, cs, fill = r["pieces"][pi][:3]
+                steps, c, u = [], 0, t
+                for pt, pcs, kind in (r["pieces"][pi][3] if len(r["pieces"][pi]) > 3 else [(text, cs, "sweep")]):
+                    if pt:
+                        steps.append((u, u + pcs / 100, c, c + len(pt), sweep == "k" and kind != "held"))
+                    c, u = c + len(pt), u + pcs / 100
+                texts.append(clean(text.rstrip() if pi == grp[-1] else text))
+                words.append((fill or DEFAULT_FILL, steps))
+                t += cs / 100
+            for a, b, text in RTL.events(texts, words, rtl["base"], lambda t_, d=False: rtl["measure"](t_, d) * r["sx"] / 100,
+                                         x, y - (len(r["groups"]) - 1 - g) * r["size"] * rtl["grow"], an, tags, show, hide,
+                                         "&HFFFFFF&", (W_, H)):
+                events.append((a, f"Dialogue: 0,{ts(a)},{ts(b)},{style},,0,0,0,,{text}"))
 
     # ---- timing: when each line shows, and the countdown dots before lines that come after a gap ----
     lead_idx = [i for i in range(len(lines)) if not lines[i].get("backing")]
@@ -503,67 +643,43 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
         lead_of.append(max(LEAD, nd * COUNT_STEP + 0.6) if nd else LEAD)
         run_end = max(run_end or 0.0, segs[i][-1][1])
 
-    events = []
-    hide, shows, blocks = [], [], []
-    for n_, i in enumerate(lead_idx):
-        words = segs[i]
-        start, end = words[0][0], words[-1][1]
-        show = start - lead_of[n_]
-        if n_ >= 2:
-            show = max(show, hide[n_ - 2] + 0.05)   # the row it reuses must be free
-        if n_ >= 1:
-            show = max(show, lead_starts[n_ - 1] - 0.2)  # don't appear before the previous line starts
-        show = max(0.0, min(show, start))
-        # stay up after the last word for as long as the row is free (the line after next needs it before it
-        # starts): timing that is a little early, or a held last note, still leaves the words there to sing
-        free = lead_starts[n_ + 2] - lead_of[n_ + 2] - 0.05 if n_ + 2 < len(lead_starts) else end + LINGER
-        h = max(end + 0.4, min(end + LINGER, free))
-        hide.append(h); shows.append(show)
-        blocks.append(layout(rows_for(i)))
+    shows, hide, rows = plan_rows(lead_starts, [segs[i][-1][1] for i in lead_idx], lead_of)
+    blocks = [layout(rows_for(i)) for i in lead_idx]
 
-    # ---- placement: row A (top, left) and row B (bottom, right), each line a block of its rows ----
+    # ---- placement: the upper row (at the left) and the lower one (at the right), each line a block of its rows ----
     def block_h(b):
         return sum(r["h"] for r in b) + SUB_GAP * k * (len(b) - 1)
-    # the height of a one-line block in this mode (the top row sits above it unless a taller bottom line is up)
+    # the height of a one-line block in this mode (the upper row sits above it unless a taller lower line is up)
+    grow = lambda kind: RTL_EM if song_rtl[kind] else 1
     if mode == "both":
-        std = (sz(em_top, True) + sz(em_main)) * PITCH + SUB_GAP * k
+        std = (sz(em_top, True) * grow("orig") + sz(em_main) * grow("words")) * PITCH + SUB_GAP * k
     elif mode == "both_original":
-        std = (sz(em_top) + sz(em_main, True)) * PITCH + SUB_GAP * k
+        std = (sz(em_top) * grow("words") + sz(em_main, True) * grow("orig")) * PITCH + SUB_GAP * k
     elif mode in ("original", "kana"):
-        std = sz(em_main, True) * PITCH
+        std = sz(em_main, True) * grow("orig") * PITCH
     else:
-        std = sz(em_main) * PITCH
+        std = sz(em_main) * grow("words") * PITCH
     bottom_b = H - MB * k
+    together = lambda m, n: shows[m] < hide[n] and shows[n] < hide[m]
     tops = {}
     for n_, i in enumerate(lead_idx):
         b = blocks[n_]
-        row = "A" if n_ % 2 == 0 else "B"
-        if row == "B":
-            y = bottom_b
-        else:  # above the tallest bottom-row line that is on screen with it
-            hb = std
-            for m in (n_ - 1, n_ + 1):
-                if 0 <= m < len(lead_idx) and shows[m] < hide[n_] and shows[n_] < hide[m]:
-                    hb = max(hb, block_h(blocks[m]))
-            y = bottom_b - hb - ROW_GAP * k
+        if rows[n_] == 1:
+            yy = bottom_b
+        else:  # above the tallest lower-row line that is on screen with it
+            hb = max([std] + [block_h(blocks[m]) for m in (n_ - 1, n_ + 1) if 0 <= m < len(rows) and together(m, n_)])
+            yy = bottom_b - hb - ROW_GAP * k
+        # the upper row at the left, the lower one at the right, and the other way round for lines read from the right
+        mirrored = all(r["rtl"] and r["rtl"]["base"] for r in b)
         if stagger:
-            an, x = (1, MX) if row == "A" else (3, W_ - MX)
+            an, x = (1, MX) if (rows[n_] == 0) != mirrored else (3, W_ - MX)
         else:
             an, x = 2, W_ // 2
         start, show = segs[i][0][0], shows[n_]
-        lead_cs = round((start - show) * 100)
-        rtl = bool(RTL_RE.search(" ".join(w for _, _, w in segs[i])))
-        kt = "k" if rtl else sweep
         base_fill = fill_of(lines[i])
-        yy = y
         for r in reversed(b):  # bottom row first, then upwards
             style = "Main" if r["kind"] == "words" else ("Orig" if r["kind"] == "orig" else "Kana")
-            fx = "" if r["sx"] == 100 else "\\fscx%d" % r["sx"]
-            fc = "" if base_fill is None else "\\1c" + base_fill
-            fn = "\\fn" + r["fam"] if r["fam"] else ""
-            head = f"{{\\an{an}\\pos({x},{round(yy)}){fx}\\fs{r['size']}{fc}{fn}}}"
-            events.append((show, f"Dialogue: 0,{ts(show)},{ts(hide[n_])},{style},,0,0,0,,{head}"
-                                 f"{_row_text(r['pieces'], r['groups'], lead_cs, kt, base_fill, families, F.main, 'k' if rtl else 'kf')}"))
+            draw(r, style, an, x, yy, show, hide[n_], start, base_fill)
             yy -= r["h"] + SUB_GAP * k
         top = yy + SUB_GAP * k
         tops[n_] = (top, show, hide[n_])
@@ -573,7 +689,7 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
             tr = b[0]
             left = x if an == 1 else x - tr["first_w"] if an == 3 else x - tr["first_w"] / 2
             # where the line starts: its left end, or its right end for Arabic and Hebrew
-            dan, dx = (3, left + tr["first_w"]) if rtl else (1, left)
+            dan, dx = (3, left + tr["first_w"]) if tr["rtl"] and tr["rtl"]["base"] else (1, left)
             col = base_fill or DEFAULT_FILL
             for q in range(nd):
                 t0 = start - (nd - q) * COUNT_STEP
@@ -588,33 +704,32 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
             if s0 < t1 and t0 < s1:
                 y = min(y, top)
         return y
+
     for i, l in enumerate(lines):
         if not l.get("backing"):
             continue
         words = segs[i]
-        start, end = words[0][0], words[-1][1]
-        show, h = max(0.0, start - 0.8), end + 0.3
-        fills = word_fills(l)
-        pieces = row_pieces(i, "words", words, fills)
-        size = sz(round(em_solo * 0.8))
-        widths = [width(p[0], size) for p in pieces]
-        groups, sx = _lines_of(pieces, widths, maxw)
-        y = free_top(show, h) - ROW_GAP * k * 0.5
-        base_fill = fill_of(l)
-        fx = "" if sx == 100 else "\\fscx%d" % sx
-        fc = "" if base_fill is None else "\\1c" + base_fill
-        fade = "\\alpha&H80&" if backing_faint else ""
-        head = f"{{\\an2\\pos({W_ // 2},{round(y)}){fx}\\fs{size}{fc}\\i1{fade}}}"
-        rtl = bool(RTL_RE.search(" ".join(w for _, _, w in words)))
-        events.append((show, f"Dialogue: 0,{ts(show)},{ts(h)},Back,,0,0,0,,{head}"
-                             f"{_row_text(pieces, groups, round((start - show) * 100), 'k' if rtl else sweep, base_fill, families, F.main, 'k' if rtl else 'kf')}"))
+        show, h = max(0.0, words[0][0] - 0.8), words[-1][1] + 0.3
+        r = layout([("words", row_pieces(i, "words", words, word_fills(l)), sz(round(em_solo * 0.8)), False, None)])[0]
+        extra = ("\\i0" if r["rtl"] else "\\i1") + ("\\alpha&H80&" if backing_faint else "")   # (Arabic and Hebrew don't slant)
+        draw(r, "Back", 2, W_ // 2, free_top(show, h) - ROW_GAP * k * 0.5, show, h, words[0][0], fill_of(l), extra)
 
     # ---- title card in the intro, and "♪ seconds left" in long instrumental parts ----
+    def own_font(txt):
+        """The font of a title or a name the main font has no letters for, or None."""
+        return F.other(tidy(txt)) if F.heavy else None
+
+    def name_text(txt, f):
+        txt = tidy(txt)
+        if RTL.has_rtl(txt) and RTL.base_rtl(txt):
+            return RTL.RLE + clean(txt) + RTL.PDF
+        return clean(txt) if f else _script_runs(txt, families, F.main)
+
     if st.get("cards", True) and lead_idx:
         back_spans = [(segs[i][0][0] - 0.8, segs[i][-1][1] + 0.3) for i in range(len(lines)) if lines[i].get("backing")]
         busy = lambda t0, t1: any(a < t1 and t0 < b_ for a, b_ in back_spans)
         card_y = bottom_b - std * 0.55
-        note_size = sz(46)
+        note_size = sz(46, bool(F.wide))
 
         def countdown(t0, t1, until):
             if t1 - t0 < 2.0 or busy(t0, t1):
@@ -631,14 +746,14 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
         intro_end = 0.0
         if (title or artist) and first_show >= 4.5 and not busy(0.0, first_show):
             c0, c1 = 0.4, min(first_show - 0.5, 0.4 + 9.0)
-            tsize, asize = sz(80), sz(50)
             parts = []
-            for txt, size in ((title, tsize), (artist, asize)):
-                if not txt:
-                    continue
-                w = width(txt, size, _is_cjk_text(txt))
+            texts = [(txt, em, own_font(txt)) for txt, em in ((title, 80), (artist, 50)) if txt]
+            for txt, em, f in texts:
+                size = max(10, round(F.size(em, font=f) * k)) if f else sz(em)
+                w = f.shaped(txt, size, RTL.has_rtl(txt)) * ax if f else width(txt, size, _is_cjk_text(txt))
                 sx = 100 if w <= maxw else max(55, int(maxw / w * 100))
-                parts.append(f"{{\\fs{size}\\fscx{sx}}}{_script_runs(txt, families, F.main)}")
+                fn = "\\fn" + (f.family if f else F.main) if any(x[2] for x in texts) else ""
+                parts.append(f"{{{fn}\\fs{size}\\fscx{sx}}}{name_text(txt, f)}")
             events.append((c0, f"Dialogue: 2,{ts(c0)},{ts(c1)},Card,,0,0,0,,{{\\an5\\pos({W_ // 2},{round(H * 0.42)})\\fad(500,500)}}"
                                + "\\N".join(parts)))
             intro_end = c1
@@ -663,16 +778,28 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
     styles = [style("Main", s_main), style("Orig", s_orig, font=F.cjk),
               style("Kana", sz(em_main, True), font=F.cjk),
               style("Back", sz(round(em_solo * 0.8)), italic=-1),
-              style("Dots", sz(40), primary="&H0000D7FF", secondary="&H0000D7FF"),
-              style("Note", sz(46), primary="&H00FFFFFF", secondary="&H00FFFFFF"),
+              # (the dot and the note are the heavy font's: Noto Sans has neither)
+              style("Dots", sz(40, bool(F.wide)), primary="&H0000D7FF", secondary="&H0000D7FF", font=F.wide and F.cjk),
+              style("Note", sz(46, bool(F.wide)), primary="&H00FFFFFF", secondary="&H00FFFFFF", font=F.wide and F.cjk),
               style("Card", sz(80), primary="&H00FFFFFF", secondary="&H00FFFFFF")]
     if cast:  # who's who: each name in its colour, at the top for the first seconds of the song
         styles.append(scaled(LEGEND_STYLE.replace(",Arial,", f",{F.main},"), k))
-        names = "   ".join(f"{{\\1c{MEMBER_FILL[i]}}}{clean(n)}" for i, n in enumerate(cast[:8]))
+        own = [own_font(n) for n in cast[:8]]
+        fn = lambda f: "\\fn" + (f.family if f else F.main) if any(own) else ""
+        names = "   ".join(f"{{\\1c{MEMBER_FILL[i]}{fn(own[i])}}}{name_text(n, own[i]) if own[i] else clean(n)}" for i, n in enumerate(cast[:8]))
         until = max(8.0, min(20.0, (segs[0][0][0] if segs else 8.0)))
         events.insert(0, (0.0, f"Dialogue: 1,{ts(0)},{ts(until)},Legend,,0,0,0,,{names}"))
     events.sort(key=lambda e: e[0])
     out = header("\n".join(styles)) + "\n".join(e for _, e in events) + "\n"
+    font_lines = []
+    if embed_fonts and (F.heavy or F.extra):
+        try:
+            from fonts import embed_fonts as embed_heavy
+            font_lines = list(embed_heavy(F.heavy, F.heavy_chars(all_text), [(f, "".join(t)) for f, t in F.extra.values()]))
+        except Exception:
+            pass
+    if script_fonts:
+        font_lines += script_fonts.split("\n", 1)[1].rstrip("\n").split("\n")
     if font_lines:  # libass reads embedded fonts from a [Fonts] section placed before [Events]
         out = out.replace("\n[Events]", "\n[Fonts]\n" + "\n".join(font_lines) + "\n\n[Events]", 1)
     return out
