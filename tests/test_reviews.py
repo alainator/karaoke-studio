@@ -116,6 +116,83 @@ class Words(unittest.TestCase):
         self.assertEqual(self.undo(it)[0], 200)
         self.assertEqual(lines_of(self.jid), self.was)
 
+    def edit(self, change):
+        ls = lines_of(self.jid)
+        change(ls)
+        self.assertEqual(api("POST", f"/api/jobs/{self.jid}/lines", {"lines": ls}, headers=ME)[0], 200)
+
+    def test_undo_leaves_what_a_person_did_to_the_line_since(self):
+        for words, v in (([[1.0, 2.0, "won"], [2.0, 2.5, "too"]], "b"), ([[1.0, 2.0, "won"], [2.0, 2.5, "too"]], "neither"), ([], "neither")):
+            ask(self.jid, line=1, words=words)
+            it, = items(self.jid)
+            say(it, v)
+            self.edit(lambda ls: ls[0].update(singer=2, orig="row", note={"by": "alex", "text": "mine"}))
+            self.assertEqual(self.undo(it)[0], 200)
+            l = lines_of(self.jid)[0]
+            self.assertEqual((l["words"], l["singer"], l["orig"], l["note"]["text"], l["weak"]), (self.was[0]["words"], 2, "row", "mine", False))
+            say(items(self.jid)[0], "a")
+
+    def test_one_of_two_lines_with_the_same_words_out_and_back(self):
+        w = lambda t: [[t, t + 0.2, "hey"], [t + 0.3, t + 0.5, "hey"]]
+        for t in (31.2, 30.0):                                               # right after the other one, or on top of it
+            self.edit(lambda ls: ls.extend([{"words": w(30.0)}, {"words": w(t)}]))
+            was = lines_of(self.jid)
+            ask(self.jid, line=len(was), words=[])
+            it, = items(self.jid)
+            say(it, "b")
+            self.assertEqual(len(lines_of(self.jid)), len(was) - 1)
+            self.assertEqual(self.undo(it)[0], 200)
+            self.assertEqual(lines_of(self.jid), was)
+            say(it, "b")
+            self.edit(lambda ls: ls.append({"words": w(t + 0.1)}))           # put in again by hand: not twice
+            self.assertEqual(self.undo(it)[0], 409)
+            self.edit(lambda ls: ls.__delitem__(slice(len(self.was), None)))
+
+    def test_an_echo_right_after_its_line(self):
+        self.edit(lambda ls: ls.append({"words": [[30.0, 30.3, "hey"]]}))
+        ask(self.jid, words=[[31.0, 31.3, "hey"]], like=5, backing=True)     # (the same words 1 s before don't answer it)
+        it, = items(self.jid)
+        say(it, "b")
+        self.assertEqual([(x["words"][0][0], x["backing"]) for x in lines_of(self.jid)[4:]], [(30.0, False), (31.0, True)])
+        ask(self.jid, 400, words=[[31.1, 31.4, "Hey!"]])                     # there already
+
+    def test_many_places_and_what_happened_there_meanwhile(self):
+        w = lambda t: [[t, t + 0.4, "la"], [t + 0.5, t + 1, "la"]]
+        ask(self.jid, 400, words=w(30), more=[[[34, 34.4, "la"], [34.5, 35, "di"]]])     # (nobody would see those words)
+        ask(self.jid, 400, words=w(30), more=[w(34), w(34.2)])
+        ask(self.jid, words=w(30), more=[w(34), w(38)])
+        it, = items(self.jid)
+        self.edit(lambda ls: ls.append({"words": w(34), "singer": 2}))       # one is typed in by hand: that one stays, once
+        mine = lines_of(self.jid)
+        self.assertEqual(say(it, "b")["item"]["answer"]["applied"], "2 lines are in the song")
+        self.assertEqual([x["words"][0][0] for x in lines_of(self.jid)[4:]], [30, 34, 38])
+        self.assertEqual(self.undo(it)[0], 200)
+        self.assertEqual(lines_of(self.jid), mine)
+        say(it, "b")
+        self.edit(lambda ls: ls[6].update(words=w(38.3)))                    # one was moved by hand: Undo would lose that
+        now = lines_of(self.jid)
+        self.assertEqual((self.undo(it)[0], lines_of(self.jid)), (409, now))
+        self.edit(lambda ls: ls.pop(6))                                      # ... or taken out: the others can go
+        self.assertEqual(self.undo(it)[0], 200)
+        self.assertEqual(lines_of(self.jid), mine)
+
+    def test_a_words_pieces_stay_with_it(self):
+        self.edit(lambda ls: ls[0].update(syl=[[[1.0, 1.4, "o"], [1.4, 2.0, "ne"]], None]))
+        ask(self.jid, line=1, words=[[1.0, 2.0, "one"], [2.0, 2.5, "too"]])
+        it, = items(self.jid)
+        say(it, "b")
+        self.assertEqual(lines_of(self.jid)[0]["syl"], [[[1.0, 1.4, "o"], [1.4, 2.0, "ne"]], None])
+
+    def test_the_song_is_cut(self):
+        ask(self.jid, line=2, words=[])
+        ask(self.jid, words=[[30, 31, "more"]])
+        out, new = items(self.jid)
+        say(out, "b")
+        reviews.shift(self.jid, -3.0)                                        # (trim_song: the lines move by as much)
+        self.assertEqual(items(self.jid)[0]["options"][1]["words"][0][0], 27.0)
+        self.assertEqual(self.undo(out)[0], 200)
+        self.assertEqual([x["words"][0][0] for x in lines_of(self.jid)][:3], [1.0, 1.0, 7.0])    # 4.0 was the place before
+
     def test_the_line_moves_while_the_card_waits(self):
         ask(self.jid, line=2, words=[])
         it, = items(self.jid)
@@ -125,7 +202,8 @@ class Words(unittest.TestCase):
 
     def test_nonsense(self):
         for b in ({"line": 99, "words": []}, {"words": []}, {"line": 1, "words": self.was[0]["words"]}, {"words": [[5, 4, "x"]]},
-                  {"words": [[1, 2, " "]]}, {"line": 1, "words": [["a"]]}, {"words": [[1, 2, "x"]], "like": 0}):
+                  {"words": [[1, 2, " "]]}, {"line": 1, "words": [["a"]]}, {"words": [[1, 2, "x"]], "like": 0}, {"line": "1", "words": []},
+                  {"words": [[3, 4, "x"], [1, 2, "y"]]}, {"words": [[30, 31, "x"]] * 61}):
             ask(self.jid, 400, **b)
 
 

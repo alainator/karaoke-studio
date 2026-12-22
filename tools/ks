@@ -65,6 +65,8 @@ What an agent may do is set by its key (made on the Studio's Agents tab); withou
   ks undo SONG [--any]                    undo the song's last edit if it was yours (--any: whoever made it)
   ks ask SONG N (--to T | --shift S) [--question TEXT]   not sure? ask the person (Review tab: they hear both
                                           timings and pick); nothing changes until they pick yours
+  ks ask SONG N (--words "what's sung" | --drop) | ks ask SONG --missing FROM TO "words" [--like N]   the same for words: other
+                                          words, a line nobody sings, a sung line that isn't on screen (N: the line it repeats)
   ks reviews [--all] [--stats]            what the person answered on the Review tab: your moves heard right or wrong
 
   ks alt-lyrics SONG [--artist A --title T]   every LRCLIB copy, scored against what's heard in this video
@@ -1349,16 +1351,20 @@ def cmd_ask(a):
     if a.words is not None or a.drop or a.missing:
         b.update(kind="words", words=[], rough=not a.drop)
         if a.missing:
-            t0, t1, text = parse_t(a.missing[0]) - off, parse_t(a.missing[1]) - off, a.missing[2].split()
+            t0, t1, text = parse_t(a.missing[0]) - off, parse_t(a.missing[1]) - off, [w for w, _ in typed_words(a.missing[2])]
         elif a.words is not None:
-            ws, text = call(f"/api/jobs/{job['id']}/lines")["lines"][int(a.n) - 1]["words"], a.words.split()
+            ls, text = call(f"/api/jobs/{job['id']}/lines")["lines"], [w for w, _ in typed_words(a.words)]     # (tra|ge|dies: as ks show writes it)
+            ws = ls[line_no(ls, a.n)]["words"]
             t0, t1 = ws[0][0], ws[-1][1]
         if not a.drop:
             if not text or t1 <= t0:
                 die("the words, and an end after the start")
-            size = [max(2, len(w)) for w in text]
-            at = [t0 + (t1 - t0) * sum(size[:k]) / sum(size) for k in range(len(text) + 1)]
-            b["words"] = [[x, y - 0.02, w] for x, y, w in zip(at, at[1:], text)]
+            if a.words is not None and len(text) == len(ws):     # as many words: they start from the times they have now
+                b["words"] = [[w[0], w[1], t] for w, t in zip(ws, text)]
+            else:
+                size = [max(2, len(w)) for w in text]
+                at = [t0 + (t1 - t0) * sum(size[:k]) / sum(size) for k in range(len(text) + 1)]
+                b["words"] = [[x, y - 0.02, w] for x, y, w in zip(at, at[1:], text)]
         if a.like:
             b["like"] = int(a.like)
     elif a.to is not None:
@@ -1378,7 +1384,7 @@ def cmd_reviews(a):
             ans = x.get("answer") or {}
             v = {"a": "A right", "b": "B right", "same": "no real difference", "neither": "both wrong"}.get(ans.get("verdict"), x["state"])
             opts = "  ".join(f"{o['key'].upper()}={o['label']} " + (fmt(o['words'][0][0] + x['offset']) if o["words"] else "(no line)")
-                             + (f" \"{' '.join(w[2] for w in o['words'])}\"" if x["kind"] == "words" and o["words"] else "") for o in x["options"])
+                             + (f" \"{' '.join(w[2] for w in o['words'])}\"" if x["kind"] == "words" and o["words"] else "") for o in x["options"]) + (f"  and {len(x['more'])} more places" if x.get("more") else "")
             print(f"{x['id']}  {x.get('artist')} - {x.get('title')}  line {x.get('line') or '?'}  [{x['kind']} by {x['by']['name']}]  {opts}  -> {v}"
                   + (f"  ({ans['applied']})" if ans.get("applied") else "") + (f"  note: {ans['note']}" if ans.get("note") else "")
                   + (f"  ({x['closed']})" if x.get("closed") else ""))
