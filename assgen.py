@@ -176,6 +176,11 @@ def tidy(text):
 
 LEAD = 2.0    # a line appears up to this long before its first word (when its row is free)
 LINGER = 2.0  # and stays up to this long after its last word (when the row isn't needed yet)
+# when lines are sung so close together (or at once) that the next one needs a row before the line in it is gone: the
+# finished line goes this soon after its last word, and the new one shows at least this long before its first word. If
+# there isn't time for both, the new line takes another row.
+LINGER_MIN, LEAD_MIN = 0.1, 0.25
+BACK_LEAD, BACK_LINGER = 0.8, 0.3   # a backing line shows this long before its first word and after its last
 
 # ---- how the lyrics look (settings: config.py, KARAOKE_LYRICS_*) ----
 # display modes for songs with an original-script line ("orig"): both = the original above the romanized line (the
@@ -196,6 +201,7 @@ MB = 52              # bottom margin
 ROW_GAP = 28         # between the two rows
 SUB_GAP = 6          # between the original line and its romanized line
 PITCH = 0.86         # how far apart stacked lines are, as a share of the font size (Noto's line box has room to spare)
+MAX_ROWS = 6         # rows of main lines at most (more than two only while more lines are sung at once)
 RTL_EM = 1.12        # Arabic and Hebrew letters are this much bigger (at the same size they look smaller than Latin ones)
 # text sizes as pixels per em (the font size in the file is bigger: Noto's line box is 1.448 em)
 EM = {"plain": 68, "romaji": 66, "both_main": 58, "both_orig": 58, "original": 70, "kana": 64, "latin_in_mode": 62,
@@ -408,21 +414,58 @@ def _row_text(pieces, groups, lead_cs, kt, base_fill, families=None, main=None):
     return "".join(out)
 
 
-def plan_rows(starts, ends, leads):
-    """When each main line shows and hides, and in which row (0 the upper one, 1 the lower one): (shows, hides, rows)."""
-    shows, hides = [], []
-    for n, (start, end) in enumerate(zip(starts, ends)):
-        show = start - leads[n]
-        if n >= 2:
-            show = max(show, hides[n - 2] + 0.05)   # the row it reuses must be free
-        if n >= 1:
-            show = max(show, starts[n - 1] - 0.2)  # don't appear before the previous line starts
-        shows.append(max(0.0, min(show, start)))
-        # stay up after the last word for as long as the row is free (the line after next needs it before it
-        # starts): timing that is a little early, or a held last note, still leaves the words there to sing
-        free = starts[n + 2] - leads[n + 2] - 0.05 if n + 2 < len(starts) else end + LINGER
-        hides.append(max(end + 0.4, min(end + LINGER, free)))
-    return shows, hides, [n % 2 for n in range(len(starts))]
+def after(a, b):
+    """Is time a later than b, in the 1/100 s the .ass counts in (one more or less is only rounding)?"""
+    return int(round(a * 100)) > int(round(b * 100)) + 1
+
+
+def plan_rows(starts, ends, leads, twins=()):
+    """When each main line shows and hides, and in which row: (shows, hides, rows). Row 0 is the upper one, 1 the lower
+    one; 2 and up stand above them, used only while more lines are sung at once.
+
+    Lines take turns in the two rows. One shows up to its lead before its first word, as soon as the line before it in
+    its row is gone, and that one stays up to LINGER after its last word (at least 0.4 s) when the row isn't needed. When
+    a line begins before that: the finished one goes LINGER_MIN after its last word, if the new one can still show
+    LEAD_MIN before its first; else the new line takes the other row, and only when that's busy too a row above.
+    twins: per line the number of an earlier one with the same words at the same moment (or None): where the later one
+    would need another row it isn't shown (row None), the words are up already."""
+    n, ends = len(starts), list(ends)
+    shows, hides, rows = [0.0] * n, [0.0] * n, [0] * n
+    held = {}               # row -> the last line put there
+    swapped, over = 0, 0.0  # the turns are swapped since a line took the other row; when all lines so far have ended
+    linger = lambda r: LINGER if r < 2 else 0.4   # (back to two rows soon)
+    for i in range(n):
+        want = starts[i] - leads[i]
+        if swapped and over + LINGER + 0.05 <= want:
+            swapped = 0     # the screen is empty: the usual turns again
+        row = own = (i + swapped) % 2
+        close = own in held and after(ends[held[own]] + 0.4, starts[i])
+        twin = twins[i] if twins else None
+        if close and twin is not None and rows[twin] is not None:
+            rows[i], ends[twin] = None, max(ends[twin], ends[i])
+            swapped ^= 1    # (the next line takes this one's turn)
+            continue
+        if close:
+            free = [r for r in (own, 1 - own, *range(2, MAX_ROWS))
+                    if r not in held or ends[held[r]] + LINGER_MIN + LEAD_MIN <= starts[i] + 1e-6]
+            row = free[0] if free else min(held, key=lambda r: ends[held[r]])
+            swapped ^= row == 1 - own
+        show, p = want, held.get(row)
+        if p is not None:
+            # stay up after the last word for as long as the row is free: timing that is a little early, or a held last
+            # note, still leaves the words there to sing
+            hides[p] = max(ends[p] + 0.4, min(ends[p] + linger(row), want - 0.05))
+            show = max(show, hides[p] + 0.05)     # the row must be free
+            if close and show > starts[i] - LEAD_MIN:
+                hides[p] = show = min(ends[p] + LINGER_MIN, starts[i])
+                show = max(show, want)
+        if i >= 1:
+            show = max(show, starts[i - 1] - 0.2)  # don't appear before the previous line starts
+        shows[i], rows[i], held[row] = max(0.0, min(show, starts[i])), row, i
+        over = max(over, ends[i])
+    for r, p in held.items():
+        hides[p] = ends[p] + linger(r)
+    return shows, hides, rows
 
 
 def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embed_fonts=True, title=None, artist=None,
@@ -643,7 +686,15 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
         lead_of.append(max(LEAD, nd * COUNT_STEP + 0.6) if nd else LEAD)
         run_end = max(run_end or 0.0, segs[i][-1][1])
 
-    shows, hide, rows = plan_rows(lead_starts, [segs[i][-1][1] for i in lead_idx], lead_of)
+    def twin(i, j, end=1e9):
+        """Are lines i and j the same words, sung at the same moment in the same colours (several voices, or a phrase the
+        lyrics repeat in one breath)? Then one of them is enough. end: how far apart they may end."""
+        a, b = segs[i], segs[j]
+        sung = lambda ws: re.sub(r"\W+", "", "".join(w for _, _, w in ws)).lower()
+        return abs(a[0][0] - b[0][0]) <= 0.25 and abs(a[-1][1] - b[-1][1]) <= end and sung(a) == sung(b) \
+            and set(word_fills(lines[i])) == set(word_fills(lines[j]))
+    twins = [next((n - m for m in (1, 2) if n >= m and twin(i, lead_idx[n - m], 1.0)), None) for n, i in enumerate(lead_idx)]
+    shows, hide, rows = plan_rows(lead_starts, [segs[i][-1][1] for i in lead_idx], lead_of, twins)
     blocks = [layout(rows_for(i)) for i in lead_idx]
 
     # ---- placement: the upper row (at the left) and the lower one (at the right), each line a block of its rows ----
@@ -661,22 +712,30 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
         std = sz(em_main) * grow("words") * PITCH
     bottom_b = H - MB * k
     together = lambda m, n: shows[m] < hide[n] and shows[n] < hide[m]
+    bottoms = [bottom_b] * len(lead_idx)
+    for row in sorted(set(rows) - {1, None}):
+        for n_ in (n for n in range(len(rows)) if rows[n] == row):
+            if row == 0:  # above the tallest lower-row line that is on screen with it
+                hb = max([std] + [block_h(blocks[m]) for m in range(len(rows)) if rows[m] == 1 and together(m, n_)])
+                bottoms[n_] = bottom_b - hb - ROW_GAP * k
+            else:         # above everything in the rows below
+                below = [bottoms[m] - block_h(blocks[m]) for m in range(len(rows)) if rows[m] in range(row) and together(m, n_)]
+                bottoms[n_] = min([bottom_b - std - ROW_GAP * k - std] + below) - ROW_GAP * k
     tops = {}
     for n_, i in enumerate(lead_idx):
         b = blocks[n_]
-        if rows[n_] == 1:
-            yy = bottom_b
-        else:  # above the tallest lower-row line that is on screen with it
-            hb = max([std] + [block_h(blocks[m]) for m in (n_ - 1, n_ + 1) if 0 <= m < len(rows) and together(m, n_)])
-            yy = bottom_b - hb - ROW_GAP * k
-        # the upper row at the left, the lower one at the right, and the other way round for lines read from the right
+        if rows[n_] is None or hide[n_] - shows[n_] < 0.01:  # (its words are up already; or a broken song, with no room at all)
+            continue
+        # the upper row at the left, the lower one at the right (further rows in turns), and the other way round for
+        # lines read from the right
         mirrored = all(r["rtl"] and r["rtl"]["base"] for r in b)
         if stagger:
-            an, x = (1, MX) if (rows[n_] == 0) != mirrored else (3, W_ - MX)
+            an, x = (1, MX) if (rows[n_] == 0 or rows[n_] > 1 and rows[n_] % 2 == 1) != mirrored else (3, W_ - MX)
         else:
             an, x = 2, W_ // 2
         start, show = segs[i][0][0], shows[n_]
         base_fill = fill_of(lines[i])
+        yy = bottoms[n_]
         for r in reversed(b):  # bottom row first, then upwards
             style = "Main" if r["kind"] == "words" else ("Orig" if r["kind"] == "orig" else "Kana")
             draw(r, style, an, x, yy, show, hide[n_], start, base_fill)
@@ -705,14 +764,45 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
                 y = min(y, top)
         return y
 
-    for i, l in enumerate(lines):
-        if not l.get("backing"):
-            continue
+    def backing_lines():
+        """The backing lines to draw, by start: of twins only the one that lasts longest."""
+        kept = []
+        for i in sorted((i for i, l in enumerate(lines) if l.get("backing")), key=lambda i: segs[i][0][0]):
+            n = next((n for n, j in enumerate(kept) if twin(i, j)), None)
+            if n is None:
+                kept.append(i)
+            elif segs[i][-1][1] > segs[kept[n]][-1][1]:
+                kept[n] = i
+        return kept
+    backs, back_gap = [], ROW_GAP * k * 0.5
+    for i in backing_lines():
         words = segs[i]
-        show, h = max(0.0, words[0][0] - 0.8), words[-1][1] + 0.3
-        r = layout([("words", row_pieces(i, "words", words, word_fills(l)), sz(round(em_solo * 0.8)), False, None)])[0]
-        extra = ("\\i0" if r["rtl"] else "\\i1") + ("\\alpha&H80&" if backing_faint else "")   # (Arabic and Hebrew don't slant)
-        draw(r, "Back", 2, W_ // 2, free_top(show, h) - ROW_GAP * k * 0.5, show, h, words[0][0], fill_of(l), extra)
+        start, end = words[0][0], words[-1][1]
+        show, h = max(0.0, start - BACK_LEAD), end + BACK_LINGER
+        r = layout([("words", row_pieces(i, "words", words, word_fills(lines[i])), sz(round(em_solo * 0.8)), False, None)])[0]
+        y, raised = free_top(show, h) - back_gap, False
+        in_the_way = lambda: [q for q in backs if after(h, q["show"]) and after(q["hide"], show)
+                              and y - r["h"] < q["y"] and q["y"] - q["h"] < y]
+        while in_the_way():  # backing lines on screen at the same time never share a row either
+            at_once = [q for q in in_the_way() if start - q["end"] < LINGER_MIN + LEAD_MIN - 1e-6]
+            if at_once:      # sung together, or too close: above the other one
+                y, raised = min(q["y"] - q["h"] for q in at_once) - back_gap, True
+                if y - r["h"] < MB * k:    # (no room left up there: the older ones make way)
+                    y = free_top(show, h) - back_gap
+                    for q in in_the_way():
+                        q["hide"] = min(q["hide"], show)
+                continue
+            for q in in_the_way():  # one after the other: the sung one goes sooner, this one shows later
+                q["hide"] = min(q["hide"], q["end"] + min(BACK_LINGER, max(LINGER_MIN, start - BACK_LEAD - q["end"])))
+                show = max(show, q["hide"])
+            if not raised:
+                y = free_top(show, h) - back_gap
+        backs.append({"i": i, "row": r, "y": y, "h": r["h"], "show": show, "hide": h, "end": end})
+    for q in backs:
+        i, r = q["i"], q["row"]
+        if q["hide"] - q["show"] >= 0.01:
+            extra = ("\\i0" if r["rtl"] else "\\i1") + ("\\alpha&H80&" if backing_faint else "")   # (Arabic and Hebrew don't slant)
+            draw(r, "Back", 2, W_ // 2, q["y"], q["show"], q["hide"], segs[i][0][0], fill_of(lines[i]), extra)
 
     # ---- title card in the intro, and "♪ seconds left" in long instrumental parts ----
     def own_font(txt):
@@ -726,7 +816,7 @@ def make_ass(lines, offset=0.0, show_orig=True, video_size=None, cast=None, embe
         return clean(txt) if f else _script_runs(txt, families, F.main)
 
     if st.get("cards", True) and lead_idx:
-        back_spans = [(segs[i][0][0] - 0.8, segs[i][-1][1] + 0.3) for i in range(len(lines)) if lines[i].get("backing")]
+        back_spans = [(segs[i][0][0] - BACK_LEAD, segs[i][-1][1] + BACK_LINGER) for i in range(len(lines)) if lines[i].get("backing")]
         busy = lambda t0, t1: any(a < t1 and t0 < b_ for a, b_ in back_spans)
         card_y = bottom_b - std * 0.55
         note_size = sz(46, bool(F.wide))

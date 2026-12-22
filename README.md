@@ -83,7 +83,7 @@ verified; don't rely on this table for licensing).
 2. Whisper ([stable-ts](https://github.com/jianfch/stable-ts), large-v3) transcribes the vocals, and the lyrics are matched against what was actually sung. That gives each line its place in the video, including where the video jumps.
 3. The album recording is found on YouTube and matched against the video's music (librosa), giving an exact map of skits, scenes and cuts.
 4. A forced aligner (torchaudio MMS) places every word. Lines that fit badly are marked for you to check.
-5. The result is an `.ass` subtitle on two alternating rows, so the next line shows before it's sung.
+5. The result is an `.ass` subtitle on two alternating rows, so the next line shows before it's sung; lines sung at the same time get a row each.
 
 ## Requirements
 
