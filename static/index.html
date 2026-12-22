@@ -1210,6 +1210,7 @@ async function initEditor(id, j) {
   let d; try { d = await api(`/api/jobs/${id}/lines`); } catch (e) { $("#editor").textContent = e.message; return; }
   if (currentJob !== id) return;
   ed = {id, j, lines: d.lines, cast: d.cast || [], shown: d.orig_shown || {}, ripple: rippleDefault, sel: null, dirty: false, spec: lsFlag("ks-spec", false), snap: lsFlag("ks-snap", true), fit: lsFlag("ks-fit", true), onsets: null, specImg: null, canReset: d.can_reset, skipped: d.skipped || [], view: {span: 12, start: 0}, peaks: null};
+  FITS.forEach(useFit);
   loadHistory(id);
   api(`/api/jobs/${id}/peaks`).then(p => { if (ed && ed.id === id) { ed.peaks = p; drawWave(); } }).catch(() => {});
   api(`/api/jobs/${id}/onsets`).then(o => { if (ed && ed.id === id) { ed.onsets = o.onsets; drawWave(); } }).catch(() => {});
@@ -1218,7 +1219,7 @@ async function initEditor(id, j) {
   v.addEventListener("timeupdate", markCurrent);
 }
 async function loadHistory(id) {
-  try { const h = await api(`/api/jobs/${id}/history`); if (ed && ed.id === id) { ed.hist = h.history; if (h.last_edit) ed.j = {...ed.j, last_edit: h.last_edit}; renderEditor(); showLastEdit(ed.j); } } catch {}
+  try { const h = await api(`/api/jobs/${id}/history`); if (ed && ed.id === id) { ed.hist = h.history; if (h.last_edit) ed.j = {...ed.j, last_edit: h.last_edit}; redrawWhenIdle(); showLastEdit(ed.j); } } catch {}
 }
 const KIND = {agent: "agent", ks: "command line", web: "web app", person: ""};
 function noteHtml(l) {
@@ -1325,6 +1326,7 @@ function initWave() {
     if (waveDrag.piece) {
       const {j, k} = waveDrag.piece, p = l.syl[j][k];
       setPiece(l, j, k, p[0] + (waveDrag.mode === "right" ? 0 : dt), p[1] + (waveDrag.mode === "left" ? 0 : dt));
+      l.timed = true;  // by hand: the word fit leaves this line alone
       return drawWave();
     }
     const [a, b] = [l.words[0][0], l.words[l.words.length - 1][1]];
@@ -1575,6 +1577,54 @@ function fixBox() {
     <div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto">${marked.map(([l, i]) =>
       `<button class="ghost" data-fix="${i}" style="text-align:left;padding:4px 8px;font-size:13px"><b>${fmtT(l.words[0][0] + curOff())}</b> · line ${i + 1} · ${esc(l.words.map(w => w[2]).join(" ").slice(0, 46))} <span class="hint">— ${esc(l.why || "the studio is unsure about its timing")}${l.note ? ` · <b>${esc(l.note.by)}</b>: ${esc(l.note.text)}` : ""}</span></button>`).join("")}</div></div>`;
 }
+// An answer from the studio redraws the editor only when nobody is typing in it, dragging or in the middle of a click
+// (redrawing replaces every input and button)
+let idleT = null, handsOn = 0, held = false;
+["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { handsOn = Date.now(); held = held || ev === "pointerdown"; }, true));
+["pointerup", "pointercancel"].forEach(ev => document.addEventListener(ev, () => { handsOn = Date.now(); held = false; }, true));
+function redrawWhenIdle() {
+  clearTimeout(idleT);
+  if (!ed || !$("#editor")) return;  // (left the song)
+  const at = document.activeElement, typing = at && at.closest("#editor") && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) && !/checkbox|radio|range/.test(at.type);
+  if (waveDrag || held || typing || painting != null || Date.now() - handsOn < 300) { idleT = setTimeout(redrawWhenIdle, 150); return; }
+  renderEditor();
+}
+// The studio mixes the sound again when a line now covers a stretch with the original singer: say so, and play it when it's there
+function soundNote(id, r) {
+  if (!r.sound) return "";
+  clearTimeout(ed.soundT);
+  ed.soundT = setTimeout(() => { if (ed && ed.id === id && currentJob === id) { vid.wasBusy = true; renderVideos(id, ed.j); } }, 34000);
+  return "The sound there gets mixed again in half a minute, without the original singer";
+}
+// After a save the studio listens to the moved lines (seconds) and puts their words on the singing. They come back here:
+// into every line that is still as it was saved. What was changed since then stays.
+const FITS = [];  // the last answers: a song opened again in the middle may have loaded its lines just before
+function useFit(f) {
+  if (!ed || ed.id !== f.id) return;
+  if (waveDrag) return void setTimeout(() => useFit(f), 250);
+  const same = (a, b) => a.length === b.length && a.every((w, k) => w[2] === b[k][2] && Math.abs(w[0] - b[k][0]) < .002 && Math.abs(w[1] - b[k][1]) < .002);
+  let n = 0;
+  f.lines.forEach(x => { const l = ed.lines.find(l => same(l.words, x.was)); if (l) { l.words = x.words.map(w => [...w]); fitSyl(l); n++; } });
+  if (n) redrawWhenIdle();
+}
+async function takeFit(id, token) {
+  let r; const t0 = Date.now();
+  try { do { r = await api(`/api/jobs/${id}/fitted/${token}`); } while (r.running && Date.now() - t0 < 900000); }
+  catch (e) { return; }  // (the studio has them; this page gets them when it's opened again)
+  if (!r.fit) return;
+  const f = {id, ...r.fit};
+  FITS.push(f); if (FITS.length > 20) FITS.shift();
+  useFit(f);
+  if (!ed || ed.id !== id) return;
+  const k = f.lines.length;
+  if (k) { reloadLyrics(); loadHistory(id); }
+  const say = k ? `The words in ${k} moved line${k > 1 ? "s" : ""} now follow the singing`
+    : f.error ? "The studio couldn't listen to the moved lines just now, so their words keep their old spacing"
+    : f.unsure ? `The studio isn't sure where the words of ${f.unsure > 1 ? f.unsure + " moved lines" : "the moved line"} are sung, so they keep their old spacing`
+    : f.late ? "There was no time to listen to the moved lines, so their words keep their old spacing: select one and press Fit words" : "";
+  const all = [say, soundNote(id, r)].filter(Boolean).join(". ");
+  if (all) toast(all);
+}
 function renderEditor() {
   if (!ed) return;
   const off = curOff();
@@ -1582,6 +1632,7 @@ function renderEditor() {
   ed.lines.sort((a, b) => a.words[0][0] - b.words[0][0]);
   if (!ed.view.start && $("#pv")) ed.view.start = Math.max(0, $("#pv").currentTime - 3);
   const keepTop = $(".edwrap") ? $(".edwrap").scrollTop : null, keepPage = window.scrollY;  // rebuilding must not scroll
+  const keepNew = $("#newline") ? $("#newline").value : "";  // ... nor lose a line that's being typed
   $("#editor").innerHTML = `
     <div class="row" style="justify-content:space-between">
       <div><h3>Lyrics editor</h3><div class="hint">Click a line to select it, play, and press <kbd>S</kbd> the moment it's sung: it moves there and the next line is selected, so keep tapping. <kbd>D</kbd> ends it there. <kbd>←</kbd>/<kbd>→</kbd> nudge the selected line 0.1 s (<kbd>Shift</kbd> 1 s), <kbd>L</kbd> loops it, <kbd>[</kbd>/<kbd>]</kbd> slow down or speed up; <kbd>Esc</kbd> deselects. Save to update the preview.</div></div>
@@ -1643,6 +1694,7 @@ function renderEditor() {
         <td><button class="ib danger" data-act="del" title="Delete this line">✕</button></td>
       </tr>`).join("")}</tbody></table></div>`;
   if (keepTop != null) $(".edwrap").scrollTop = keepTop;
+  if (keepNew) $("#newline").value = keepNew;
   if (window.scrollY !== keepPage) window.scrollTo(0, keepPage);
   // touching the list (scroll, click, typing) pauses following the playing line for a few seconds
   ["pointerdown", "wheel", "keydown", "touchstart"].forEach(ev => $(".edwrap").addEventListener(ev, () => { ed.touched = Date.now(); }, {passive: true}));
@@ -1684,7 +1736,7 @@ function renderEditor() {
     try {
       const r = await api(`/api/jobs/${id}/fit`, {method: "POST", body: JSON.stringify({words: l.words})});
       if (!ed || ed.id !== id || !ed.lines.includes(l) || JSON.stringify(l.words) !== was) return;  // changed meanwhile
-      if (r.words) { l.words = r.words; ed.changed(); toast("Words moved to where they're sung: play the line, then Save"); }
+      if (r.words) { l.words = r.words; l.timed = false; fitSyl(l); ed.changed(); toast("Words moved to where they're sung: play the line, then Save"); }
       else toast(r.sure && r.most < 0.15 ? "The words already sit on the singing" : "Not sure where these words are sung, so nothing changed");
     } catch (e) { toast(e.message); }
     finally { const b = $("#fitbtn"); if (b) { b.disabled = false; b.textContent = "Fit words"; } }
@@ -1743,6 +1795,7 @@ function renderEditor() {
       const sl = sylOf(l), sn = sylOf(n);
       const both = [...l.words.map((w, k) => [w, ww ? ww[k] : null, sl[k]]), ...n.words.map((w, k) => [w, ww ? ww[l.words.length + k] : null, sn[k]])].sort((x, y) => x[0][0] - y[0][0]);
       l.words = both.map(x => x[0]); l.wwho = ww ? both.map(x => x[1]) : null; l.syl = both.some(x => x[2]) ? both.map(x => x[2]) : null; l.weak = false;
+      if (n.timed) l.timed = true;
       ed.lines.splice(i + 1, 1);
       return changed();
     }
@@ -1865,23 +1918,21 @@ function renderEditor() {
   $("#newline").onkeydown = e => { if (e.key === "Enter") add(e.target.value); };
   document.querySelectorAll("[data-sk]").forEach(c => c.onclick = () => { $("#newline").value = ed.skipped[+c.dataset.sk]; $("#newline").focus(); });
   if ($("#edsave")) $("#edsave").onclick = async () => {
-    const id = ed.id, sent = JSON.stringify(ed.lines);
-    $("#edsave").disabled = true; $("#edsave").textContent = ed.fit ? "Saving, listening…" : "Saving…";
+    const me = ed, id = ed.id, body = {lines: ed.lines, cast: ed.cast}, sent = JSON.stringify(body);
+    $("#edsave").disabled = true; $("#edsave").textContent = "Saving…";
+    if (!ed.fit) FITS.length = 0;  // (as they are on the page, from now on)
     try {
-      const r = await api(`/api/jobs/${id}/lines`, {method: "POST", body: JSON.stringify({lines: ed.lines, cast: ed.cast, fit: !!ed.fit})});
-      if (!ed || ed.id !== id) return;
-      const f = r.fit || {}, k = (f.lines || []).length, newer = JSON.stringify(ed.lines) !== sent;
-      if (k && !newer) ed.lines = (await api(`/api/jobs/${id}/lines`)).lines;  // with the words where they're sung
-      ed.dirty = newer; ed.canReset = true; reloadLyrics(); renderEditor(); loadHistory(id);
-      const again = r.sound ? ". The sound there gets mixed again in half a minute, without the original singer" : "";
-      toast(newer ? "Saved. What you changed while it was saving isn't in there yet: Save again"
-        : (k ? `Saved. The words in ${k} moved line${k > 1 ? "s" : ""} now follow the singing`
-        : f.error ? "Saved. The studio couldn't listen to the moved lines just now, so their words keep their old spacing"
-        : f.unsure ? `Saved. The studio isn't sure where the words of ${f.unsure > 1 ? f.unsure + " moved lines" : "the moved line"} are sung, so they keep their old spacing` : "Saved: the preview shows your changes") + again);
-      clearTimeout(ed.soundT);
-      if (r.sound) ed.soundT = setTimeout(() => { if (ed && ed.id === id && currentJob === id) { vid.wasBusy = true; renderVideos(id, ed.j); } }, 32000);  // (then it plays the new one)
-      if (ed.j.published) renderPublish(id, {...ed.j, unpublished_changes: true});
-    } catch (e) { toast(e.message); if ($("#edsave")) { $("#edsave").disabled = false; $("#edsave").textContent = "Save"; } }
+      const r = await api(`/api/jobs/${id}/lines`, {method: "POST", body: JSON.stringify({...body, fit: !!ed.fit, wait: false})});
+      if (ed !== me) { if (ed && ed.id === id && !ed.dirty) initEditor(id, ed.j); return; }  // (left and came back meanwhile)
+      const newer = JSON.stringify({lines: ed.lines, cast: ed.cast}) !== sent;
+      ed.dirty = newer; ed.canReset = true; reloadLyrics();
+      if ($("#edsave")) { $("#edsave").disabled = !newer; $("#edsave").textContent = "Save"; }
+      redrawWhenIdle(); loadHistory(id);
+      toast([newer ? "Saved. What you changed in the meantime isn't in there yet: Save again" : "Saved: the preview shows your changes",
+        r.fitting ? "Listening for the words of the moved lines…" : soundNote(id, r)].filter(Boolean).join(". "));
+      if (ed.j.published && $("#pub")) renderPublish(id, {...ed.j, unpublished_changes: true});
+      if (r.fitting) takeFit(id, r.fitting);
+    } catch (e) { toast(e.message); if (ed === me && $("#edsave")) { $("#edsave").disabled = false; $("#edsave").textContent = "Save"; } }
   };
   const parseTT = v => { v = String(v || "").trim(); if (!v) return null; const p = v.split(":").map(Number); if (p.some(isNaN)) return NaN; return p.length === 2 ? p[0] * 60 + p[1] : p[0]; };
   if ($("#trimbtn")) $("#trimbtn").onclick = () => { if (ed.dirty) return toast("Save your edits first"); ed.trim = !ed.trim; ed.paste = false; ed.ai = null; renderEditor(); };

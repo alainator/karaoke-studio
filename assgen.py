@@ -90,7 +90,8 @@ def normalize(data):
                         "members": sorted(set(mem)) or None, "wwho": ww if ww and any(ww) else None,
                         "weak": bool(l.get("weak")), "why": (l.get("why") or None) if l.get("weak") else None,
                         "ok": bool(l.get("ok")), "backing": bool(l.get("backing")),
-                        "note": l["note"] if isinstance(l.get("note"), dict) and l["note"].get("text") else None})
+                        "note": l["note"] if isinstance(l.get("note"), dict) and l["note"].get("text") else None,
+                        **({"timed": True} if l.get("timed") else {})})  # (words timed one by one: the word fit leaves them)
         else:
             out.append({"words": [list(w) for w in l], "syl": None, "orig": None, "singer": None, "heard": None, "members": None, "wwho": None})
     return [l for l in out if l["words"]]
@@ -130,7 +131,8 @@ def save_lines(path, lines, cast=_KEEP):
                               **({"backing": True} if l.get("backing") else {}),
                               **({"heard": l["heard"]} if l.get("heard") else {}),
                               # a note on the line: {"by", "kind", "text", "at"}, signed by the studio (agents.py)
-                              **({"note": l["note"]} if isinstance(l.get("note"), dict) and l["note"].get("text") else {})}
+                              **({"note": l["note"]} if isinstance(l.get("note"), dict) and l["note"].get("text") else {}),
+                              **({"timed": True} if l.get("timed") else {})}
                              for l in lines]}, f, ensure_ascii=False)
     os.replace(tmp, path)
 

@@ -283,9 +283,10 @@ def line_no(lines, n):
 AS_IS = [False]   # --as-is: keep the words exactly as given (else the Studio puts a moved line's words on the singing)
 
 
-def edit(job, change, what):
+def edit(job, change, what, read_at=None):
+    """read_at: the song's "edited" time that belongs to what `change` is based on, when that was read earlier than now."""
     jid = job["id"]
-    before_edit = call(f"/api/jobs/{jid}")["edited"]
+    before_edit = call(f"/api/jobs/{jid}")["edited"] if read_at is None else read_at
     d = get_lines(job)
     lines, cast, off = d["lines"], d.get("cast") or [], d.get("offset") or 0.0
     old = json.loads(json.dumps(lines))
@@ -303,6 +304,11 @@ def edit(job, change, what):
               + f"; score {x['score']:.2f})")
     if isinstance(r, dict) and r.get("sound"):
         print("  the video's own sound (with the singer) was kept there: it's mixed again in half a minute, and before any publish")
+    for k, why in (("late", "there was no time to listen to them all"), ("changed", "somebody changed them while the Studio listened")):
+        if fit.get(k):
+            print(f"  {fit[k]} moved line{'s' if fit[k] != 1 else ''} keep{'' if fit[k] != 1 else 's'} the old spacing: {why} (ks fit SONG N places the words)")
+    if fit.get("error"):
+        print(f"  the moved lines keep their old spacing: {fit['error']} (ks fit SONG N, a little later)")
     if fit.get("unsure"):
         print(f"  {fit['unsure']} moved line{'s' if fit['unsure'] != 1 else ''}: not sure where the words are sung, so they keep their old "
               "spacing (check them: ks look, then ks word)")
@@ -636,10 +642,12 @@ def cmd_fit(a):
 
     def ch(lines, off_):
         for n, w in todo.items():
-            lines[n - 1]["words"], lines[n - 1]["weak"], lines[n - 1]["why"] = w, False, None
+            if n > len(lines) or [x[2] for x in lines[n - 1]["words"]] != [x[2] for x in w]:
+                die("the song was edited while the Studio listened; run it again")
+            lines[n - 1].update(words=w, weak=False, why=None, timed=False)
         return f"words of line{'s' if len(todo) != 1 else ''} {', '.join(map(str, todo))} put on the singing"
     AS_IS[0] = True
-    edit(job, ch, f"words of line{'s' if len(todo) != 1 else ''} {', '.join(map(str, todo))} put on the singing")
+    edit(job, ch, f"words of line{'s' if len(todo) != 1 else ''} {', '.join(map(str, todo))} put on the singing", read_at=r["edited"])
 
 
 def cmd_look(a):
@@ -979,7 +987,7 @@ def cmd_word(a):
                 pcs[p + 1][0] = round(e0, 3) if abs(pcs[p + 1][0] - pcs[p][1]) < 0.001 else round(max(pcs[p + 1][0], e0), 3)
             pcs[p] = [round(s0, 3), round(e0, 3), pcs[p][2]]
             ws[k] = [pcs[0][0], pcs[-1][1], ws[k][2]]
-            l["syl"] = syl   # (a ⚠ mark stays: the line's words didn't move)
+            l["syl"], l["timed"] = syl, True   # (a ⚠ mark stays: the line's words didn't move)
             return f"line {a.n} word {k + 1} piece {p + 1} ({pcs[p][2]}) now {fmt(s0 + off)}-{fmt(e0 + off)}"
         s0 = parse_t(a.start) - off if a.start is not None else ws[k][0]
         e0 = parse_t(a.end) - off if a.end is not None else ws[k][1]
@@ -995,6 +1003,8 @@ def cmd_word(a):
             l["syl"] = syl
         ws[k] = [round(s0, 3), round(e0, 3), ws[k][2]]
         lines[i]["weak"] = False
+        if a.start is not None or k + 1 < len(ws):   # (a held last note is only a longer line)
+            l["timed"] = True   # timed by hand: these words stay when the line moves
         return f"line {a.n} word {a.w} now {fmt(s0 + off)}-{fmt(e0 + off)}"
     edit(job, ch, f"word {a.w} of line {a.n}")
 
@@ -1057,6 +1067,8 @@ def cmd_join(a):
                       key=lambda x: x[0][0])
         l["words"], l["wwho"], l["weak"] = [x[0] for x in both], ([x[1] for x in both] if ww else None), False
         l["syl"] = [x[2] for x in both] if any(x[2] for x in both) else None
+        if nx.get("timed"):
+            l["timed"] = True
         del lines[i + 1]
         return f"lines {a.n} and {int(a.n) + 1} joined"
     edit(job, ch, f"join line {a.n}")

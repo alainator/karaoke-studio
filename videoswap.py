@@ -482,6 +482,18 @@ def put_official_back(job_dir):
         os.replace(os.path.join(job_dir, "out.mp4") + ".tmp", os.path.join(job_dir, "out.mp4"))
 
 
+def mark_stale(job_dir):
+    """The song's sound was mixed again: every custom video has the old one until it's rendered again (a publish refuses
+    until then). Returns their keys."""
+    keys = []
+    for m in entries(job_dir):
+        key = m["slug"] if m["mode"] == "version" else "replace"
+        m["stale"] = True
+        save_meta(entry_dir(job_dir, key), m)
+        keys.append(key)
+    return keys
+
+
 def official_changed(job_dir, realign=False):
     """out.mp4 was just made again from the official video (a trim or a remake): it becomes the official copy, and
     every custom video is marked stale (to re-render; realign=True when the official video itself is a different one,

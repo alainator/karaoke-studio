@@ -10,11 +10,13 @@ score is the mean probability of its letters there. Measured 2026-12-21 on 78 ti
 the 32 they called right, every word lay within 0.26 s of where this finds it; all 14 they called wrong had a word 0.34 s
 or more off (OFF_WORD, OFF_LINE). Its weak spot is a held vowel: the letters land somewhere on the note, often at its end.
 So a slow line (SLOW seconds a word) needs a higher score, a word is only moved much later when its own score is good, a
-long first word keeps its start, and a note held between two words goes to the word that can be held: nobody holds the "d"
-of "And" in "And I----- will", but the "a" of "la" goes on.
+long first word keeps its start, and a long note between two words is the word before's ("la-----"), except a very long one
+after a word nobody can hold when the next one can: the "I" of "And I-------- will". Checked on 10,445 lines of 332 songs
+whose words are where it hears them: none of them is changed.
 
-What is left alone: words somebody timed one by one (they no longer have the line's old proportions), backing lines, lines
-of one word, and lines this isn't sure about. No model is needed here: the app asks the aligner process (wordscore.py).
+What is left alone: words somebody timed one by one (the line is marked "timed" then: mark_timed), backing lines, lines of
+one word, and lines this isn't sure about. No model is needed here: the app asks the aligner process (wordscore.py), after
+the edit is saved, and gives a line its new words only while it's still exactly the line that was saved.
 """
 import re
 
@@ -27,6 +29,8 @@ SHIFT_MAX = 0.6                       # how far an agent's line may move as a wh
 OFF_WORD, OFF_LINE = 0.30, 0.20       # a word / the whole line this far from the singing: a person hears it
 SLOW, SLOW_SCORE = 1.5, 0.3           # seconds a word from which a line is mostly held notes, and the score it needs then
 HOLD = 0.6                            # a gap between two words this long and full of voice is a held note
+HOLD_NEXT, HOLD_SCORE = 2.0, 0.45     # it can be the next word's when it's this long and that word was heard no surer than this
+EDGE = 0.15                           # a word heard this close to the line's start or end is inside it
 
 
 def text_of(line):
@@ -38,7 +42,18 @@ def cant_be_held(word, lang=None):
     t = re.sub(r"[^a-zà-ÿ]", "", word.lower())
     if lang in ("en", "fr") and re.search(r"[aeiouyà-ÿ][bcdfgjkpqstvxz]+e$", t):
         t = t[:-1]
-    return bool(re.search(r"[bcdfgjkpqtvxzs]$|[cst]h$", t))
+    return bool(re.search(r"[bcdfgjkpqtvxzs]$|[cst]h$", t)) and not t.endswith("ng")
+
+
+def starts_held(word):
+    """Can the word begin with a long note: a vowel, or l, m, n, r, w, y? ("till" can't: its note comes after the t.)"""
+    t = re.sub(r"[^a-zà-ÿ]", "", word.lower())
+    return bool(re.match(r"[aeiouyà-ÿlmnrw]", t)) and not re.match(r"wh?at|wh?en|w[ei]th|kn", t)
+
+
+def same(a, b):
+    """The same words at the same times (to the millisecond)?"""
+    return len(a) == len(b) and all(x[2] == y[2] and abs(x[0] - y[0]) < 0.002 and abs(x[1] - y[1]) < 0.002 for x, y in zip(a, b))
 
 
 def spread(texts, start, end):
@@ -52,15 +67,36 @@ def spread(texts, start, end):
     return out
 
 
+def laid_out(words):
+    """Are they as spread() puts them: nobody and nothing has timed them yet?"""
+    s = spread([x[2] for x in words], words[0][0], words[-1][1] + 0.02)
+    return len(words) >= 2 and all(abs(x[0] - y[0]) <= 0.06 for x, y in zip(s, words))
+
+
 def same_proportions(a, b):
     """Do b's words sit in their line as a's do in theirs (the line was moved or stretched as a whole)?"""
     if len(a) != len(b) or len(a) < 2:
         return False
     sa, sb = a[0][0], b[0][0]
-    la, lb = max(0.05, a[-1][0] - sa), max(0.05, b[-1][0] - sb)
+    la, lb = max(0.05, a[-1][1] - sa), max(0.05, b[-1][1] - sb)
     tol = max(0.05, 0.02 * lb)
-    shift = all(abs((y[0] - sb) - (x[0] - sa)) <= tol for x, y in zip(a, b))
-    return shift or all(abs((x[0] - sa) / la * lb - (y[0] - sb)) <= tol for x, y in zip(a, b))
+
+    def fits(k):
+        # every start and end but the last end (a held last note may be pulled longer in the same edit)
+        return all(abs((x[0] - sa) * k - (y[0] - sb)) <= tol for x, y in zip(a, b)) and \
+            all(abs((x[1] - sa) * k - (y[1] - sb)) <= tol for x, y in zip(a[:-1], b))
+    return fits(1.0) or fits(lb / la)
+
+
+def pieces_moved(o, n):
+    """Were pieces of a word (a held syllable's) timed by hand: not where they'd be if they had followed their word?"""
+    import syllables
+    for w, p, q in zip(n["words"], o.get("syl") or [], n.get("syl") or []):
+        if p and q and [x[2] for x in p] == [x[2] for x in q]:
+            to = syllables.fit(w, p) or q
+            if any(abs(x[i] - y[i]) > 0.03 for x, y in zip(to, q) for i in (0, 1)):
+                return True
+    return False
 
 
 def pairs(old, new):
@@ -97,7 +133,7 @@ def to_fit(old, new):
     for i, j in pairs(old, new):
         n = new[j]
         w = n["words"]
-        if n.get("backing") or len(w) < 2:
+        if n.get("backing") or n.get("timed") or len(w) < 2:
             continue
         if i is not None:
             o = old[i]["words"]
@@ -105,10 +141,45 @@ def to_fit(old, new):
                 # only its end was pulled or pushed (a held last note) and the words before it stayed: nothing to do
                 if not all(abs(x[0] - y[0]) <= 0.02 for x, y in zip(o, w)):
                     out.append(j)
-        elif all(abs(x[0] - y[0]) <= 0.06 for x, y in zip(spread([x[2] for x in w], w[0][0], w[-1][1] + 0.02), w)) or \
-                any(text_of(l) == text_of(n) and same_proportions(l["words"], w) for l in old if l.get("words")):
+        elif laid_out(w) or any(text_of(l) == text_of(n) and same_proportions(l["words"], w) for l in old if l.get("words")):
             out.append(j)
     return out
+
+
+def mark_timed(old, new):
+    """Mark the new lines whose words somebody timed one by one: same words as before, but no longer in the line's old
+    proportions. A line keeps its mark until its words are fitted or typed anew. "timed" True or False from the client
+    wins (ks word; Fit words)."""
+    for i, j in pairs(old, new):
+        n = new[j]
+        if i is None and laid_out(n["words"]):
+            n["timed"] = False
+        if isinstance(n.get("timed"), bool) or i is None:
+            continue
+        o, w = old[i]["words"], n["words"]
+        n["timed"] = bool(old[i].get("timed")) or not (len(w) < 2 or same_proportions(o, w)) or pieces_moved(old[i], n)
+
+
+def stale(fits, old, new, on=True):
+    """A page that was open while a line's words were fitted still has the ones from before. fits: [(words before, after)],
+    the song's last ones. A line sent with exactly those gets the fitted words the song has. Off (on=False: the person
+    wants the words as they are on the page): it keeps its words, which isn't timing them one by one. new is changed in
+    place. Returns the lines (indexes) that were moved on from there: they need a new fit."""
+    again = set()
+    for was, now in reversed(fits):
+        if not any(same(o["words"], now) for o in old if o.get("words")):
+            continue
+        for j, n in enumerate(new):
+            w = n["words"]
+            if j in again or [x[2] for x in w] != [x[2] for x in was] or any(same(o["words"], w) for o in old if o.get("words")):
+                continue
+            if same(w, was) and on:
+                n["words"] = [list(x) for x in now]
+            elif same(w, was) or (same_proportions(was, w) and not same_proportions(now, w)):
+                n["timed"] = False
+                if on:
+                    again.add(j)
+    return again
 
 
 def windows(words, end_at=None):
@@ -166,24 +237,30 @@ def fit(words, spots, free=False, loud=None, lang=None):
     for k in range(n):    # much later (it may only be the end of a held note): only with a good score of its own
         if at[k] is not None and at[k] - words[k][0] >= FAR and spots[k][2] < FAR_SCORE:
             at[k] = until[k] = None
+    if all(x is None or abs(x - w[0]) < 0.08 for x, w in zip(at, words)) and not (free and abs(r["shift"]) >= OFF_LINE):
+        return None       # every word it's sure about is where it's sung (what follows is for words that aren't)
     if free and at[0] is not None and abs(r["shift"]) >= OFF_LINE and abs(at[0] - a) <= SHIFT_MAX and r["score"] >= 0.15 \
             and (at[0] - a) * r["shift"] > 0:
         a = at[0]
         b = max(b, (until[-1] or b)) if at[-1] is None or at[-1] < b - 0.1 else max(b, until[-1])
     at[0] = a
-    if loud:              # a note held between two words: the next word's when the one before can't be held, else that one's
+    if loud:              # a note held between two words: the next word's when only that one can be held, else the one before's
         for k in range(1, n):
             if at[k] is None or until[k - 1] is None or at[k] - until[k - 1] < HOLD or loud(until[k - 1], at[k]) < 0.8:
                 continue
-            if cant_be_held(words[k - 1][2], lang):
+            if at[k] - until[k - 1] >= HOLD_NEXT and spots[k][2] < HOLD_SCORE and cant_be_held(words[k - 1][2], lang) and starts_held(words[k][2]):
                 at[k] = until[k - 1] + 0.02
             else:
                 until[k - 1] = at[k] - 0.01
+    for k in range(1, n):   # heard at the very edge of the line ("I" is a moment long): inside it, in order; further out: not it
+        if at[k] is not None:
+            lo, hi = a + 0.05 * k, b - 0.05 * (n - k)
+            at[k] = at[k] if lo <= at[k] <= hi else lo if lo - EDGE - 0.05 * k <= at[k] < lo else hi if hi < at[k] <= hi + EDGE + 0.05 * (n - k) else None
     k = 1
     while k < n:          # words it isn't sure about: where they were if that still fits, else spread between the others
-        if at[k] is None or not a + 0.04 < at[k] < b - 0.04:
+        if at[k] is None:
             j = k
-            while j < n and (at[j] is None or not a + 0.04 < at[j] < b - 0.04):
+            while j < n and at[j] is None:
                 j += 1
             lo, hi = at[k - 1], at[j] if j < n else b
             for i in range(k, j):
@@ -191,7 +268,7 @@ def fit(words, spots, free=False, loud=None, lang=None):
                 at[i] = now if at[i - 1] + 0.06 < now < hi - 0.06 * (j - i) else lo + (hi - lo) * (i - k + 1) / (j - k + 1)
             k = j
         k += 1
-    if any(y - x < 0.04 for x, y in zip(at, at[1:])) or at[-1] > b - 0.04:
+    if any(y - x < 0.03 for x, y in zip(at, at[1:])) or at[-1] > b - 0.03:
         return None
     if a == words[0][0] and all(abs(x - w[0]) < 0.08 for x, w in zip(at, words)):
         return None

@@ -109,6 +109,40 @@ def moved_lines(old, new):
     return out
 
 
+def reworded(old, new):
+    """[(old words, new words)] of lines that stayed where they were while the words inside them moved."""
+    out, new = [], list(new)
+    for o in old:
+        a = _words(o)
+        if any(same_timing(a, _words(n)) for n in new):
+            continue
+        n = next((n for n in new if text_of(n) == text_of(o) and a and n.get("words") and abs(n["words"][0][0] - a[0][0]) <= MOVED
+                  and abs(n["words"][-1][1] - a[-1][1]) <= MOVED), None)
+        if n is not None:
+            out.append((a, _words(n)))
+            new.remove(n)
+    return out
+
+
+def follow(job, changes):
+    """The words inside lines changed, the lines didn't move (the word fit): an open item whose applied timing was such a
+    line keeps asking, with the words as they are now. changes: [(words before, words now)]."""
+    n = 0
+    with _lock:
+        d = _load()
+        for x in d["items"]:
+            if x["job"] != job or x["state"] != "open":
+                continue
+            o = opt(x, x["live"])
+            now = next((b for a, b in changes if same_timing(a, o["words"])), None)
+            if now:
+                o["words"] = [[round(float(p), 3), round(float(q), 3), str(t)] for p, q, t in now]
+                n += 1
+        if n:
+            _save(d)
+    return n
+
+
 def _option(key, role, words, label):
     return {"key": key, "role": role, "words": words, "label": label}
 
@@ -146,7 +180,10 @@ def from_edit(job, old, new, actor, what):
     """After ks or an agent key saved a song's lines: an item for each line it moved (see the module doc).
     Returns how many items were added or updated."""
     if actor.get("kind") not in ("agent", "ks"):
-        return 0
+        return 0   # (a person's own edit answers the question: the item closes by itself)
+    inside = reworded(old, new)
+    if inside:
+        follow(job, inside)
     pairs = moved_lines(old, new)
     # a block moved together (ks move --ripple, a whole chorus): one item for its first line, not one per line
     runs, k = [], 0

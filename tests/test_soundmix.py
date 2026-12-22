@@ -16,15 +16,16 @@ W = lambda *t: {"words": [[a, b, w] for a, b, w in t]}
 MUSIC, VOICE, SR, LONG = 440, 1000, 16000, 40.0
 
 
-def media(jid, kept, voice=(12.0, 24.0)):
-    """out.mp4 as the pipeline renders it (music, and the voice only in the kept stretches), vocals.m4a (the voice)."""
+def media(jid, kept, voice=(12.0, 24.0), level=1.0):
+    """out.mp4 as the pipeline renders it (music, and the voice only in the kept stretches), vocals.m4a (the voice; in the
+    video it's `level` times louder)."""
     v = f"between(t,{voice[0]},{voice[1]})"
     src = ["-f", "lavfi", "-i", f"sine=frequency={MUSIC}:sample_rate=44100:duration={LONG}", "-f", "lavfi", "-i", f"sine=frequency={VOICE}:sample_rate=44100:duration={LONG}"]
     ff = lambda *a: subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True)
     ff("-f", "lavfi", "-i", f"color=c=blue:s=64x48:r=5:d={LONG}", *src, "-filter_complex",
        f"[1:a]volume=0.5[m];[2:a]volume='0.5*({v})*({S.gain(kept)})':eval=frame[v];[m][v]amix=inputs=2:normalize=0[a]", "-map", "0:v", "-map", "[a]",
        "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-b:a", "128k", A.job_path(jid, "out.mp4"))
-    ff(*src[4:], "-af", f"volume='0.5*({v})':eval=frame", "-c:a", "aac", "-b:a", "128k", A.job_path(jid, "vocals.m4a"))
+    ff(*src[4:], "-af", f"volume='{0.5 / level}*({v})':eval=frame", "-c:a", "aac", "-b:a", "128k", A.job_path(jid, "vocals.m4a"))
 
 
 def heard(path, freq, a, b):
@@ -152,6 +153,129 @@ class NewMix(unittest.TestCase):
             self.assertEqual(api("POST", f"/api/jobs/{self.jid}/publish", {}, headers=ME)[0], 200)
             self.assertLess(time.time() - t, 10)
         self.assertGreater(heard(self.out, VOICE, 15, 19), 0.8)                        # the file is as it was
+
+    def test_the_singer_is_louder_in_the_video_than_in_the_vocals(self):
+        media(self.jid, [[10.0, 26.0]], level=1.4)
+        self.add_line()
+        j = self.wait(lambda j: j.get("sound") and not j["video_task"]["running"])
+        self.assertAlmostEqual(j["sound"]["voice"], 1.4, delta=0.03)
+        self.assertLess(heard(self.out, VOICE, 14.2, 19.8), 0.08)                      # (0.4 when taken out as it's saved)
+        api("POST", f"/api/jobs/{self.jid}/lines/undo", {}, headers=ME)                # and back at that level
+        self.wait(lambda j: j["sound"]["kept"] == [[10.0, 26.0]] and not j["video_task"]["running"])
+        self.assertAlmostEqual(heard(self.out, VOICE, 15, 19), 1.0, delta=0.1)
+
+    def trim(self, start, end=None):
+        st, _, r = api("POST", f"/api/jobs/{self.jid}/trim", {"start": start, "end": end, "drop_lines": True}, headers=ME)
+        self.assertEqual(st, 200, r)
+
+    def mixed(self):
+        """The mix that's needed now is made (or none is); returns the job."""
+        A.sound_ready(self.jid)
+        self.assertIsNone(A.sound_plan(self.jid))
+        return A.load(self.jid)
+
+    def test_a_song_trimmed_before_this_was_noted(self):
+        """... or remade since: its trim changes, and the talk keeps its one voice (it had two)."""
+        json.dump({"duration": LONG, "kept": [[10.0, 26.0]]}, open(A.job_path(self.jid, "result.json"), "w"))
+        self.trim(1.5)
+        for start in (1.0, 0.5):
+            job = A.load(self.jid)
+            job.pop("sound_full"), job.pop("sound", None)                              # as such a song is
+            A.save(self.jid, job)
+            self.trim(start)
+            job = self.mixed()
+            self.assertEqual(job["sound"]["kept"], [[10.0 - start, 26.0 - start]])
+            self.assertAlmostEqual(heard(self.out, VOICE, 15 - start, 23 - start), 1.0, delta=0.15)
+
+    def test_trim_whole_again_a_new_line_trim(self):
+        """The second trim cuts the song as it is then, not the copy from the first one."""
+        json.dump({"duration": LONG, "kept": [[10.0, 26.0]]}, open(A.job_path(self.jid, "result.json"), "w"))
+        self.trim(1.5)
+        self.trim(0)
+        self.assertFalse(os.path.exists(A.job_path(self.jid, "untrimmed")))
+        self.add_line()
+        self.mixed()
+        self.assertLess(heard(self.out, VOICE, 14.2, 19.8), 0.15)
+        self.trim(1.0)
+        self.mixed()
+        self.assertLess(heard(self.out, VOICE, 13.2, 18.8), 0.15)
+        self.assertGreater(heard(self.out, VOICE, 21, 22.5), 0.8)
+
+    def test_backing_vocals_stay_as_they_were_rendered(self):
+        """The box for the next remake says no backing; this render has them, so it isn't mixed from the bare instrumental."""
+        for f in ("abcdefghijk.mp4", "abcdefghijk-inst.wav"):
+            open(f"{A.C.WORK}/{f}", "w").close()
+        real, seen = A.soundmix.mix, []
+        try:
+            for keep, rendered, n in ((False, True, 0), (True, False, 2)):
+                job = A.load(self.jid)
+                job["keep_backing"], job["result"] = keep, dict(job["result"], backing=rendered)
+                job.pop("sound", None)
+                A.save(self.jid, job)
+                with mock.patch.object(A.soundmix, "mix", lambda *a, **kw: seen.append(len(a) - 5) or real(*a[:5], **kw)):
+                    A._mix_sound(self.jid, ([[10.0, 26.0]], [[10.0, 26.0]]), lambda *a: None)
+                self.assertEqual(seen[-1], n)
+        finally:
+            os.remove(f"{A.C.WORK}/abcdefghijk.mp4"), os.remove(f"{A.C.WORK}/abcdefghijk-inst.wav")
+
+    def video(self, key="replace", **kw):
+        """A custom video of this song (its picture is the same blue here)."""
+        d = A.videoswap.entry_dir(A.job_path(self.jid), key)
+        os.makedirs(d, exist_ok=True)
+        meta = dict({"mode": "replace" if key == "replace" else "version", "slug": key, "name": None if key == "replace" else "Mia's version",
+                     "start": 0.0, "offset": 0.0, "aligned": "sound", "fill": "hold", "lead": "hold", "stale": False, "made_at": time.time()}, **kw)
+        if key == "replace":
+            subprocess.run(["cp", self.out, A.videoswap.official_backup(A.job_path(self.jid))], check=True)
+        else:
+            subprocess.run(["cp", self.out, A.videoswap.entry_video(A.job_path(self.jid), key)], check=True)
+        A.videoswap.save_meta(d, meta)
+        return d
+
+    def rerendered(self, fail=()):
+        """videoswap.rerender: the official file's sound again, or a failure for these keys."""
+        def go(jd, key, realign=False, **kw):
+            self.asked.append((key, realign))
+            if key in fail:
+                raise RuntimeError("no")
+            subprocess.run(["cp", A.videoswap.official_file(jd), A.videoswap.entry_video(jd, key)], check=True)
+            m = A.videoswap.load_meta(A.videoswap.entry_dir(jd, key))
+            m.update(stale=False, realign=False)
+            A.videoswap.save_meta(A.videoswap.entry_dir(jd, key), m)
+            return m
+        self.asked = []
+        return mock.patch.object(A.videoswap, "rerender", go)
+
+    def test_a_custom_video_that_fails_isnt_published_with_the_old_sound(self):
+        self.video()
+        with self.rerendered(fail=("replace",)), mock.patch.object(A, "SOUND_WAIT", 600.0):
+            self.add_line()
+            st, _, r = api("POST", f"/api/jobs/{self.jid}/publish", {}, headers=ME)
+        self.assertEqual((st, "Re-render" in str(r)), (409, True), r)
+        self.assertLess(heard(A.videoswap.official_backup(A.job_path(self.jid)), VOICE, 14.2, 19.8), 0.15)
+        self.assertGreater(heard(self.out, VOICE, 15, 19), 0.8)                        # theirs still has the old one, and says so
+        self.assertTrue(A.videoswap.load_meta(A.videoswap.replace_dir(A.job_path(self.jid)))["stale"])
+
+    def test_a_version_gets_the_sound_before_its_published(self):
+        self.video("mia-s-version", realign=True)
+        with self.rerendered(), mock.patch.object(A, "SOUND_WAIT", 600.0):
+            self.add_line()
+            st, _, r = api("POST", f"/api/jobs/{self.jid}/videos/mia-s-version/publish", {}, headers=ME)
+        self.assertEqual(st, 200, r)
+        self.assertEqual(self.asked, [("mia-s-version", True)])                        # lined up again, as it still had to be
+        self.assertLess(heard(f"{A.MV_DIR}/{r['name']}.mp4", VOICE, 14.2, 19.8), 0.15)
+
+    def test_a_remake_that_keeps_the_added_line(self):
+        self.add_line()
+        self.wait(lambda j: j.get("sound") and not j["video_task"]["running"])
+        media(self.jid, [[10.0, 26.0]])                                                # the new render kept the talk again
+        json.dump({"duration": LONG, "kept": [[10.0, 26.0]]}, open(A.job_path(self.jid, "result.json"), "w"))
+        open(A.job_path(self.jid, "pipeline.log"), "a").write("13:00:00 @step render\n13:00:09 @info kept the video's own sound at 10-26s (talking or a scene)\n")
+        job = A.load(self.jid)
+        job.update(status="running", remade=time.time(), started=time.time())
+        A.save(self.jid, job)
+        A._finish(self.jid, 0, "", False, "here")
+        self.wait(lambda j: j.get("sound") and not j["video_task"]["running"])
+        self.assertLess(heard(self.out, VOICE, 14.2, 19.8), 0.15)
 
     def test_no_reason_no_mix(self):
         r = self.add_line(27.5, 29.0)

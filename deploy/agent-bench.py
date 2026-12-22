@@ -31,7 +31,7 @@ no harm" songs).
 start: a container from the Studio's image running THIS folder's code on 127.0.0.1:PORT, with OUT/jobs as its jobs,
 OUT/data as its data (fresh: no players, no keys but the benchmark's), an empty OUT/library (nothing can be
 published there anyway: the key can't), no GPU helper, no Ollama, no album lookups, and API calls needing a key. Its
-GPU is the machine's: start the sandbox (and run an agent's ks align / look --align) only while the real Studio
+GPU is the machine's: start the sandbox (and run an agent's ks align / look --align / fit, or an edit that moves lines) only while the real Studio
 isn't making songs, since the sandbox can't see that. The key allows read, edit and notes only (not clear_marks,
 publish, remake, delete or make); it's written to OUT/agent.key (mode 600) and never printed. --allow-ok also allows
 clear_marks (ks ok). The container is labelled with OUT and recorded in OUT/sandbox.json; a port whose container

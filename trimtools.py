@@ -94,7 +94,8 @@ def apply_trim(job_dir, new_start, new_end, old_start=0.0, fresh=False, offset=0
             shutil.copyfile(src, kept)
     full = _duration(os.path.join(keep, "out.mp4"))
     end = new_end if new_end and new_end < full - 0.05 else None
-    if new_start <= 0.05 and end is None:  # no trim at all: put the untrimmed media back
+    whole = new_start <= 0.05 and end is None
+    if whole:  # no trim at all: put the untrimmed media back; the copy goes, so a later trim cuts what the song is then
         for m in MEDIA:
             shutil.copyfile(os.path.join(keep, m), os.path.join(job_dir, m))
     else:
@@ -119,6 +120,8 @@ def apply_trim(job_dir, new_start, new_end, old_start=0.0, fresh=False, offset=0
     job = json.load(open(os.path.join(job_dir, "job.json")))
     job["result"] = r
     write_lyrics(job_dir, job, offset=offset)
+    if whole:
+        shutil.rmtree(keep, ignore_errors=True)
     return length
 
 

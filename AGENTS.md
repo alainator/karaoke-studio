@@ -146,7 +146,9 @@ You can't listen, but the Studio can, and it can draw what it hears:
   they called wrong, all had one 0.34 s or more off. Its weak spot is a long held vowel ("I-----"): it may put that word
   at the end of the note. `ks fit SONG N ...` puts those lines' words on the singing (`--dry` shows them first).
 - When you move, stretch, copy or add a line, the Studio does that by itself and says so; your line's start may shift a
-  little (up to 0.6 s) when the aligner is sure. `--as-is` keeps the words exactly as given; words set with `ks word` stay.
+  little (up to 0.6 s) when the aligner is sure. `--as-is` keeps the words exactly as given. A line whose words were timed
+  one by one (`ks word`, or pieces dragged in the editor) keeps them when it moves, until `ks fit SONG N` places them again.
+  Your edit is saved first and the words follow seconds later, only in lines nobody changed meanwhile.
 - Don't place a line by the heard words alone: Whisper writes words about 0.2 s early (0.3-0.4 s often), and stretches
   the first word after a pause back over the silence. Lines placed by them light up too early, and people hear it.
 - A line added or moved into a stretch the Studio took for talking: the video's own sound (with the singer) was kept

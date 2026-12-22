@@ -269,6 +269,29 @@ def snapshot(job_dir, actor, what, lines=None, cast=None, offset=None):
     return eid
 
 
+def refit(job_dir, eid, add, new_words):
+    """The word fit finishes an edit seconds after it was saved. It stays one step to undo: that edit's entry says so
+    too, and the edits made in between (their entries keep the lines from before them) get the fitted words, so undoing
+    one of those doesn't take the fit back. new_words(words) -> the line's fitted words, or None."""
+    d = _hdir(job_dir)
+    for x in sorted(x for x in os.listdir(d) if x.endswith(".json")) if os.path.isdir(d) else []:
+        if x[:-5] < eid:
+            continue
+        p = os.path.join(d, x)
+        try:
+            e = json.load(open(p))
+        except (OSError, ValueError):
+            continue
+        if x[:-5] == eid:
+            e["what"] = ((e.get("what") or "") + add)[:200]
+        else:
+            for l in e.get("lines") or []:
+                l["words"] = new_words(l["words"]) or l["words"]
+        with open(p + ".tmp", "w") as f:
+            json.dump(e, f, ensure_ascii=False)
+        os.replace(p + ".tmp", p)
+
+
 def entries(job_dir):
     """Undoable edits, newest first, without their saved lines."""
     d = _hdir(job_dir)
