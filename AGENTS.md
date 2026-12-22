@@ -140,8 +140,19 @@ You can't listen, but the Studio can, and it can draw what it hears:
 - Leave lines that aren't marked ⚠ alone (chorus repeats too) unless they are off by 3 s or more and two signals agree,
   their whole section moves, or the person said they're wrong: smaller moves there are nearly always mistakes. `ks align` is a second opinion: not on chorus openers after a held
   note, duet replies or repeated lines.
+- `ks fit SONG`: do the words light up when they're sung? The aligner hears each line where it is now, in three windows,
+  and lists the lines whose words a person would hear as off, with the worst word's time now and as sung. This is the best
+  check of a line's timing: of 32 timings a person called right, 28 had every word within 0.26 s of what it finds; of 14
+  they called wrong, all had one 0.34 s or more off. Its weak spot is a long held vowel ("I-----"): it may put that word
+  at the end of the note. `ks fit SONG N ...` puts those lines' words on the singing (`--dry` shows them first).
+- When you move, stretch, copy or add a line, the Studio does that by itself and says so; your line's start may shift a
+  little (up to 0.6 s) when the aligner is sure. `--as-is` keeps the words exactly as given; words set with `ks word` stay.
+- Don't place a line by the heard words alone: Whisper writes words about 0.2 s early (0.3-0.4 s often), and stretches
+  the first word after a pause back over the silence. Lines placed by them light up too early, and people hear it.
+- A line added or moved into a stretch the Studio took for talking: the video's own sound (with the singer) was kept
+  there, so it mixes the sound again, half a minute after the last edit and before any publish.
 - `ks frame SONG --line N`: the video frame with the lyrics as players show them.
-- After editing, run `ks check` again. If the Studio couldn't follow the song by ear (few or no heard words), judge
+- After editing, run `ks check` and `ks fit` again. If the Studio couldn't follow the song by ear (few or no heard words), judge
   each line by its stripes and say how sure you are.
 
 ## Reporting back

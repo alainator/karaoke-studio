@@ -15,7 +15,9 @@ or a unique piece of "Artist - Title". `ks whoami` says what your key allows.
 - Early is fine within reason: lines show about 2 s before their first word anyway, and up to about 2.5 s
   early is within the studio's tolerance. The next line may already show while the current one is sung.
 - A line should stay up long enough to sing along (its last word ends where the singing of it ends).
-- Perfect word-by-word timing isn't the goal: up a little early and up long enough so people can sing along.
+- The words inside a line count too: a line in the right place whose words light up 0.35 s or more off is heard as wrong.
+  `ks fit SONG` lists those lines; the Studio re-times the words itself when you move, stretch, copy or add a line.
+  Within about 0.25 s is fine; finer than that isn't the goal.
 - **Leave a line that isn't marked ⚠ alone, unless it is off by 3 seconds or more** and two signals agree (heard words,
   picture, `ks align`), or its whole section moves together. Smaller differences there are nearly always the evidence
   being wrong, not the line. Measured against a person's own fixes on 64 songs (290 such moves), moves of unmarked lines were
@@ -41,8 +43,12 @@ or a unique piece of "Artist - Title". `ks whoami` says what your key allows.
    `ks autofix SONG` applies only the clear ones (⚠ lines heard 1-15 s late or beyond the early tolerance, a run of
    3+ lines off by the same amount as one section) and checks again after each; `--dry` shows the first one it would
    make. Start with it, then work on what's left by hand. `ks check SONG --json` gives the same check as data.
+   `ks fit SONG` then says which lines have words that don't light up when they're sung (the best check there is of a
+   line's timing: it agreed with a person's ear on nearly every line they judged). `ks fit SONG N` fixes one: do that
+   for the marked lines it lists, and for lines you moved.
 3. For each line in doubt, look before you move:
-   - `ks heard SONG --line N`: the words Whisper heard around it, with times.
+   - `ks heard SONG --line N`: the words Whisper heard around it, with times. They say WHICH words are sung there; their
+     starts are about 0.2 s early, often more, so don't put a line on them to the tenth: `ks fit SONG N --dry` knows better.
    - `ks look SONG --line N` (or `--at 1:23 --span 14`), then open the PNG it prints. Top: the vocal spectrogram;
      singing shows as bright stripes, gaps show as dark columns. Cyan row: the melody (pitch of the sung frames, a
      white tick where a new note starts), so syllables show even where the singing never stops. Then the line blocks

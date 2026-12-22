@@ -1,0 +1,170 @@
+"""The sound under the lines (soundmix.py): when a line is added or moved into a stretch that kept the video's own sound, the
+sound is mixed again without the singer; the picture stays; a publish never goes out with the old one. Real ffmpeg on
+tiny tone files, no model, no GPU."""
+import json, os, subprocess, time, unittest
+from unittest import mock
+
+import numpy as np
+
+from tests import _env  # noqa: F401  (must come first: throwaway folders)
+from tests.test_agents import api, make_song
+import app as A  # noqa: E402
+import soundmix as S  # noqa: E402
+
+ME = {"X-authentik-username": "alex"}
+W = lambda *t: {"words": [[a, b, w] for a, b, w in t]}
+MUSIC, VOICE, SR, LONG = 440, 1000, 16000, 40.0
+
+
+def media(jid, kept, voice=(12.0, 24.0)):
+    """out.mp4 as the pipeline renders it (music, and the voice only in the kept stretches), vocals.m4a (the voice)."""
+    v = f"between(t,{voice[0]},{voice[1]})"
+    src = ["-f", "lavfi", "-i", f"sine=frequency={MUSIC}:sample_rate=44100:duration={LONG}", "-f", "lavfi", "-i", f"sine=frequency={VOICE}:sample_rate=44100:duration={LONG}"]
+    ff = lambda *a: subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True)
+    ff("-f", "lavfi", "-i", f"color=c=blue:s=64x48:r=5:d={LONG}", *src, "-filter_complex",
+       f"[1:a]volume=0.5[m];[2:a]volume='0.5*({v})*({S.gain(kept)})':eval=frame[v];[m][v]amix=inputs=2:normalize=0[a]", "-map", "0:v", "-map", "[a]",
+       "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-b:a", "128k", A.job_path(jid, "out.mp4"))
+    ff(*src[4:], "-af", f"volume='0.5*({v})':eval=frame", "-c:a", "aac", "-b:a", "128k", A.job_path(jid, "vocals.m4a"))
+
+
+def heard(path, freq, a, b):
+    """How loud a tone is between a and b seconds (1 = as in the source)."""
+    x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
+                                     capture_output=True, check=True).stdout, np.float32)[int(a * SR):int(b * SR)]
+    t = np.arange(len(x)) / SR
+    return float(2 * abs(np.mean(x * np.exp(-2j * np.pi * freq * t))) / (0.125 * 0.5))
+
+
+class Spans(unittest.TestCase):
+    LOG = ("10:00:00 @step render\n10:00:05 @info kept the video's own sound for its first 9s (before the song), at 0-3s (talking or a scene), "
+           "at 157-169s (talking or a scene), after 267s (after the song)\n")
+
+    def job(self, log, **kw):
+        jid = make_song(**kw)
+        open(A.job_path(jid, "pipeline.log"), "w").write(log)
+        return A.job_path(jid), A.load(jid)
+
+    def test_read_back_from_the_log(self):
+        d, j = self.job(self.LOG)
+        self.assertEqual(S.original(d, j), [[-1.0, 9.0], [-1.0, 3.0], [157.0, 169.0], [267.0, S.END]])
+        self.assertEqual(S.current(d, j), S.original(d, j))
+        redone = "12:00:00 @info sound redone for the lines as they are now: kept the video's own sound after 270.2s (after the song)\n"
+        d, j = self.job(self.LOG + redone)
+        self.assertEqual((len(S.original(d, j)), S.current(d, j)), (4, [[270.2, S.END]]))
+        d, j = self.job(self.LOG + redone.replace("after 270.2s (after the song)", S.describe([])))
+        self.assertEqual(S.current(d, j), [])
+        d, j = self.job(self.LOG + redone + "\n==== remade ====\n13:00:00 @step render\n13:00:09 @step done\n")   # made again: nothing kept
+        self.assertEqual((S.original(d, j), S.current(d, j)), ([], []))
+
+    def test_what_is_written_is_what_is_read(self):
+        spans = [[-1.0, 9.5], [20.0, 25.3], [100.0, S.END]]
+        self.assertEqual(S._spans(S.describe(spans)), spans)
+
+    def test_from_the_render_and_a_trim(self):
+        d, j = self.job("", result={"duration": 60.0, "kept": [[-1.0, 9.0], [20.0, 30.0], [50.0, None]]}, trim={"start": 12.0, "end": None})
+        self.assertEqual(S.original(d, j), [[8.0, 18.0], [38.0, S.END]])
+
+    def test_the_singing_is_cut_out(self):
+        self.assertEqual(S.cut([[-1.0, 28.0], [98.0, 105.0]], [(23.4, 26.0), (97.0, 106.0)]), [[-1.0, 22.9]])
+        self.assertEqual(S.cut([[10.0, 30.0]], [(15.0, 20.0)]), [[10.0, 14.5], [20.5, 30.0]])
+        self.assertEqual(S.cut([[100.0, S.END]], [(99.0, 104.0)]), [[104.5, S.END]])
+
+    def test_who_sings_when(self):
+        lines = [W((1, 2, "a"), (2.1, 3, "b"), (8, 9, "c")), dict(W((20, 30, "ooh")), backing=True)]
+        self.assertEqual(S.sung(lines, 1.0), [(2, 4), (9, 10)])
+
+    def test_when_a_new_mix_is_worth_it(self):
+        now = [[10.0, 30.0]]
+        self.assertTrue(S.stale(now, [[10.0, 14.5], [20.5, 30.0]], [(15.0, 20.0)]))
+        self.assertFalse(S.stale(now, [[10.0, 29.0]], [(29.2, 33.0)]))                  # only touches its edge
+        self.assertTrue(S.stale([[10.0, 14.5]], [[10.0, 30.0]], []))                   # the line went away: the talk comes back
+        self.assertFalse(S.stale([], [], [(5, 9)]))
+
+
+class NewMix(unittest.TestCase):
+    def setUp(self):
+        A._sound_due.clear()
+        self.p = mock.patch.object(A, "SOUND_WAIT", 0.0)
+        self.p.start()
+        self.jid = make_song([W((2.0, 3.0, "one"), (3.0, 4.0, "two")), W((30.0, 32.0, "last"))], result={"duration": LONG, "kept": [[10.0, 26.0]]})
+        media(self.jid, [[10.0, 26.0]])
+        self.out = A.job_path(self.jid, "out.mp4")
+
+    def tearDown(self):
+        self.p.stop()
+        A._sound_due.clear()
+
+    def add_line(self, a=14.0, b=20.0):
+        ls = api("GET", f"/api/jobs/{self.jid}/lines")[2]["lines"] + [W((a, b, "sung"))]
+        st, _, r = api("POST", f"/api/jobs/{self.jid}/lines", {"lines": ls}, headers=ME)
+        self.assertEqual(st, 200, r)
+        return r
+
+    def wait(self, cond):
+        t = time.time()
+        while time.time() - t < 30:
+            if cond(A.load(self.jid)):
+                return A.load(self.jid)
+            time.sleep(0.1)
+        self.fail(A.load(self.jid).get("video_task"))
+
+    def test_after_an_edit(self):
+        self.assertGreater(heard(self.out, VOICE, 15, 19), 0.8)
+        self.assertTrue(self.add_line()["sound"])
+        j = self.wait(lambda j: j.get("sound") and not j["video_task"]["running"])
+        self.assertLess(heard(self.out, VOICE, 14.2, 19.8), 0.15)                      # nobody else sings under the line
+        self.assertGreater(heard(self.out, VOICE, 22, 23.5), 0.8)                      # the talk after it is still there
+        for a, b in ((1, 9), (15, 19), (30, 38)):
+            self.assertAlmostEqual(heard(self.out, MUSIC, a, b), 1.0, delta=0.12)
+        self.assertEqual(j["sound"]["kept"], [[10.0, 13.5], [20.5, 26.0]])
+        self.assertTrue(j["video_v"])
+        self.assertIsNone(A.sound_plan(self.jid))
+        # the line goes again: so does the reason, and the talk comes back
+        api("POST", f"/api/jobs/{self.jid}/lines/undo", {}, headers=ME)
+        self.wait(lambda j: j["sound"]["kept"] == [[10.0, 26.0]] and not j["video_task"]["running"])
+        self.assertGreater(heard(self.out, VOICE, 15, 19), 0.8)
+
+    def test_from_the_source_files_when_they_are_there(self):
+        subprocess.run(["cp", self.out, f"{A.C.WORK}/abcdefghijk.mp4"], check=True)     # (any video with the voice where it was kept)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency={MUSIC}:sample_rate=44100:duration={LONG}", "-af", "volume=0.5",
+                        f"{A.C.WORK}/abcdefghijk-inst.wav"], check=True)
+        try:
+            self.add_line()
+            self.wait(lambda j: j.get("sound") and not j["video_task"]["running"])
+            self.assertLess(heard(self.out, VOICE, 14.2, 19.8), 0.02)
+            self.assertGreater(heard(self.out, VOICE, 22, 23.5), 0.8)
+        finally:
+            os.remove(f"{A.C.WORK}/abcdefghijk.mp4"), os.remove(f"{A.C.WORK}/abcdefghijk-inst.wav")
+
+    def test_a_publish_waits_for_it(self):
+        with mock.patch.object(A, "SOUND_WAIT", 600.0):
+            self.add_line()
+        st, _, r = api("POST", f"/api/jobs/{self.jid}/publish", {}, headers=ME)
+        self.assertEqual(st, 200, r)
+        lib = f"{A.MV_DIR}/{r['name']}.mp4"
+        self.assertLess(heard(lib, VOICE, 14.2, 19.8), 0.15)
+        self.assertFalse(A.load(self.jid)["unpublished_changes"])
+
+    def test_a_publish_goes_on_when_it_fails(self):
+        with mock.patch.object(A, "SOUND_WAIT", 600.0), mock.patch.object(A.soundmix, "mix", side_effect=RuntimeError("no")):
+            self.add_line()
+            t = time.time()
+            self.assertEqual(api("POST", f"/api/jobs/{self.jid}/publish", {}, headers=ME)[0], 200)
+            self.assertLess(time.time() - t, 10)
+        self.assertGreater(heard(self.out, VOICE, 15, 19), 0.8)                        # the file is as it was
+
+    def test_no_reason_no_mix(self):
+        r = self.add_line(27.5, 29.0)
+        self.assertNotIn("sound", r)
+        self.assertIs(A._start_sound(self.jid), False)
+
+    def test_busy_with_a_video(self):
+        self.add_line()
+        job = A.load(self.jid)
+        A.claim_video(job, "the replacement video")
+        A.save(self.jid, job)
+        self.assertIsNone(A._start_sound(self.jid))
+
+
+if __name__ == "__main__":
+    unittest.main()

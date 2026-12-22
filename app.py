@@ -44,6 +44,7 @@ import autopick  # noqa: E402
 import songlinks as SL  # noqa: E402
 import wordscore  # noqa: E402
 import wordfit  # noqa: E402
+import soundmix  # noqa: E402
 import syllables  # noqa: E402
 import reviews  # noqa: E402
 
@@ -890,6 +891,7 @@ async def set_offset(jid: str, req: Request):
                 _edited(jid, job, actor, what)
         job["offset"] = round(off, 2)
         save(jid, job)
+    sound_later(jid)
     return {"offset": job["offset"]}
 
 
@@ -1089,6 +1091,111 @@ def _edited(jid, job, actor, what):
     """Record who edited the song and when (shown on its page)."""
     job["last_edit"] = agents.stamp(actor, what)
     log.info("edit %s by %s (%s): %s", jid, actor["name"], actor["kind"], what)
+
+
+# ---- the sound under the lines (soundmix.py): mixed again when somebody now sings where the video's own sound was kept ----
+SOUND_WAIT = 30.0                     # seconds after the last edit (they may be in the middle of moving lines)
+SOUND_WHAT = "the sound under the moved lines"
+_sound_due, _sound_thread = {}, [None]
+
+
+def sound_plan(jid, job=None):
+    """(what out.mp4 keeps of the video's own sound now, what it should keep with these lines) when it needs a new mix,
+    else None."""
+    job = job or load(jid)
+    if job.get("status") != "done" or not all(os.path.isfile(job_path(jid, f)) for f in ("out.mp4", "vocals.m4a", "words.json")):
+        return None
+    kept = soundmix.original(job_path(jid), job)
+    if not kept:
+        return None
+    now, singing = soundmix.current(job_path(jid), job), soundmix.sung(load_lines(job_path(jid, "words.json")), float(job.get("offset") or 0.0))
+    want = soundmix.cut(kept, singing)
+    return (now, want) if soundmix.stale(now, want, singing) else None
+
+
+def _mix_sound(jid, plan, progress):
+    """The new mix (seconds, no lock held), put in place of the old sound; custom videos get it too."""
+    jd, job, (now, want) = job_path(jid), load(jid), plan
+    progress("render", "mixing the sound")
+    video, src, tmp = videoswap.official_file(jd), os.path.join(C.WORK, str(job.get("yt"))), job_path(jid, "out.sound.tmp.mp4")
+    files = (src + ".mp4", src + "-inst.wav")
+    if job.get("trim") or job.get("keep_backing") or not all(map(os.path.isfile, files)):
+        files = ()
+    try:
+        soundmix.mix(video, job_path(jid, "vocals.m4a"), now, want, tmp, *files)
+        os.replace(tmp, video)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    with lock:
+        job = load(jid)
+        job["sound"] = {"kept": soundmix.plain(want), "at": time.time()}
+        save(jid, job)
+    C.job_log(jd, "@info sound redone for the lines as they are now: kept the video's own sound " + soundmix.describe(want))
+    for m in videoswap.entries(jd):
+        progress("render", "putting the new sound under the custom video")
+        videoswap.rerender(jd, m["slug"] if m["mode"] == "version" else "replace")
+    return "the sound was mixed again: the original singer is gone from under the moved lines", True
+
+
+def _start_sound(jid):
+    """Start a new mix in the background if the song needs one. True: started; False: it doesn't; None: busy, later."""
+    with lock:
+        job = load(jid)
+        if video_busy(job):
+            return None
+        plan = sound_plan(jid, job)
+        if not plan:
+            return False
+        claim_video(job, SOUND_WHAT)
+        save(jid, job)
+    run_video(jid, SOUND_WHAT, lambda progress: _mix_sound(jid, plan, progress))
+    return True
+
+
+def _sound_loop():
+    while _sound_due:
+        time.sleep(1)
+        for jid, t in list(_sound_due.items()):
+            if time.time() < t:
+                continue
+            try:
+                started = _start_sound(jid)
+            except Exception as e:   # (deleted meanwhile, ...)
+                log.warning("sound of %s: %s", jid, e)
+                started = False
+            if started is None:
+                _sound_due[jid] = time.time() + 5
+            elif _sound_due.get(jid) == t:
+                _sound_due.pop(jid, None)
+
+
+def sound_later(jid):
+    """The song's lines changed: look at its sound once they stop changing. (After a restart: the next edit or publish.)"""
+    _sound_due[jid] = time.time() + SOUND_WAIT
+    if _sound_thread[0] is None or not _sound_thread[0].is_alive():
+        _sound_thread[0] = threading.Thread(target=_sound_loop, daemon=True, name="sound")
+        _sound_thread[0].start()
+
+
+def sound_ready(jid, wait=120.0):
+    """Before a publish: the sound fits the lines. Makes the new mix now if one is needed, and waits for it. When it
+    can't be made, the publish goes on with the sound there is (the song's log says so)."""
+    t0, mine = time.time(), False
+    while time.time() - t0 < wait:
+        job = load(jid)
+        task = job.get("video_task") or {}
+        if task.get("running"):
+            if task.get("what") != SOUND_WHAT:
+                return               # somebody's video is being made: the publish says so
+        elif mine and task.get("error"):
+            return
+        else:
+            _sound_due.pop(jid, None)
+            if not _start_sound(jid):
+                return
+            mine = True
+        time.sleep(0.2)
 
 
 # ---- word fit (wordfit.py): the words of a moved line go back on the singing ----
@@ -1309,7 +1416,8 @@ async def put_lines(jid: str, req: Request):
         reviews.from_edit(jid, old, lines, actor, what)   # ks / an agent moved lines: a person checks them by ear
     except Exception as e:
         log.warning("review items for %s: %s", jid, e)
-    return {"lines": len(lines), "edited": job["edited"], **({"fit": fitted} if fitted is not None else {})}
+    return {"lines": len(lines), "edited": job["edited"], **({"fit": fitted} if fitted is not None else {}),
+            **({"sound": True} if sound_plan(jid) else {})}
 
 
 def _write_lines(jid, job, old, old_cast, lines, cast, actor, what):
@@ -1326,6 +1434,8 @@ def _write_lines(jid, job, old, old_cast, lines, cast, actor, what):
     if job.get("published") and not ass_same:  # clearing a ⚠ mark changes nothing on screen: nothing to republish
         job["unpublished_changes"] = True
     save(jid, job)
+    if not ass_same:
+        sound_later(jid)
 
 
 @app.post("/api/jobs/{jid}/syllables")
@@ -1588,6 +1698,8 @@ async def undo_edit(jid: str, req: Request):
         if job.get("published") and changed:
             job["unpublished_changes"] = True
         save(jid, job)
+        if changed:
+            sound_later(jid)
     return {"undone": {k: e.get(k) for k in ("id", "by", "kind", "what", "at")}, "left": len(agents.entries(job_path(jid))),
             "edited": job["edited"]}
 
@@ -1673,6 +1785,8 @@ async def trim_song(jid: str, req: Request):
                                     + " are sung outside the part you keep: move or delete them first, or trim anyway to drop them")
             jd = job_path(jid)
             custom = bool(videoswap.entries(jd))
+            if not job.get("trim"):   # the copy trimtools keeps (and always cuts from) has the sound out.mp4 has now
+                job["sound_full"] = soundmix.plain(soundmix.current(jd, job))
             videoswap.put_official_back(jd)  # trimtools keeps (and cuts from) whatever out.mp4 is: it must be the official one
             try:
                 length = trimtools.apply_trim(jd, start, end, old_start=old_start, offset=job.get("offset", 0.0))
@@ -1688,6 +1802,7 @@ async def trim_song(jid: str, req: Request):
             else:
                 job["trim"] = {"start": round(start, 2), "end": round(end, 2) if end else None}
             job["result"] = json.load(open(job_path(jid, "result.json")))
+            job["sound"] = {"kept": soundmix.plain(soundmix.trimmed(job.get("sound_full") or [], start)), "at": time.time()}
             job["edited"] = time.time()
             agents.retire(jd)  # (earlier lines are in the old timing)
             _edited(jid, job, actor, "trim " + (f"{start:.1f}-{(end or full):.1f} s" if start > 0.05 or end else "removed"))
@@ -1696,6 +1811,7 @@ async def trim_song(jid: str, req: Request):
             job.setdefault("log", []).append(f"trimmed to {start:.1f}-{(end or full):.1f} s of the video ({length:.1f} s)"
                                              if job.get("trim") else "trim removed: the whole video again")
             save(jid, job)
+            sound_later(jid)
             return {"duration": round(length, 1), "trim": job.get("trim"), "dropped": bad if b.get("drop_lines") else [],
                     "videos": keys if custom else []}
     return await asyncio.to_thread(work)
@@ -2504,6 +2620,7 @@ async def reset_lines(jid: str, req: Request):
         if job.get("published"):
             job["unpublished_changes"] = True
         save(jid, job)
+    sound_later(jid)
     return {"ok": True}
 
 
@@ -3176,7 +3293,7 @@ def _finish(jid, rc, err, oom, where, paused=None):
             paused = f"the GPU ran out of memory on {job.get('gpu') or where}"
         if rc == 0 and os.path.exists(job_path(jid, "out.mp4")) and os.path.exists(job_path(jid, "result.json")):
             job.update(status="done", step="done", oom_retries=0)
-            for k in ("resume", "paused"):
+            for k in ("resume", "paused", "sound", "sound_full"):   # (a new render, a new sound)
                 job.pop(k, None)
             job["result"] = json.load(open(job_path(jid, "result.json")))
             job["result"]["gpu"] = job.get("gpu")
@@ -3689,6 +3806,7 @@ async def job_album(jid: str, req: Request):
 async def publish(jid: str, req: Request):
     check_origin(req)
     b = await req.json()
+    await asyncio.to_thread(sound_ready, jid)   # (seconds, and only when lines moved into a stretch with the original sound)
     return do_publish(jid, [str(x) for x in b.get("remove", [])], agents.actor_of(req))
 
 

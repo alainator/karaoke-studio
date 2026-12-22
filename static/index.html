@@ -1873,9 +1873,13 @@ function renderEditor() {
       const f = r.fit || {}, k = (f.lines || []).length, newer = JSON.stringify(ed.lines) !== sent;
       if (k && !newer) ed.lines = (await api(`/api/jobs/${id}/lines`)).lines;  // with the words where they're sung
       ed.dirty = newer; ed.canReset = true; reloadLyrics(); renderEditor(); loadHistory(id);
+      const again = r.sound ? ". The sound there gets mixed again in half a minute, without the original singer" : "";
       toast(newer ? "Saved. What you changed while it was saving isn't in there yet: Save again"
-        : k ? `Saved. The words in ${k} moved line${k > 1 ? "s" : ""} now follow the singing`
-        : f.error ? "Saved. The studio couldn't listen to the moved lines just now, so their words keep their old spacing" : "Saved: the preview shows your changes");
+        : (k ? `Saved. The words in ${k} moved line${k > 1 ? "s" : ""} now follow the singing`
+        : f.error ? "Saved. The studio couldn't listen to the moved lines just now, so their words keep their old spacing"
+        : f.unsure ? `Saved. The studio isn't sure where the words of ${f.unsure > 1 ? f.unsure + " moved lines" : "the moved line"} are sung, so they keep their old spacing` : "Saved: the preview shows your changes") + again);
+      clearTimeout(ed.soundT);
+      if (r.sound) ed.soundT = setTimeout(() => { if (ed && ed.id === id && currentJob === id) { vid.wasBusy = true; renderVideos(id, ed.j); } }, 32000);  // (then it plays the new one)
       if (ed.j.published) renderPublish(id, {...ed.j, unpublished_changes: true});
     } catch (e) { toast(e.message); if ($("#edsave")) { $("#edsave").disabled = false; $("#edsave").textContent = "Save"; } }
   };

@@ -301,6 +301,8 @@ def edit(job, change, what):
         print(f"  line {x['line']}: its words are on the singing now (up to {x['most']:.1f} s"
               + (f"; the line starts {abs(x['shift']):.2f} s {'later' if x['shift'] > 0 else 'earlier'}" if abs(x["shift"]) >= 0.05 else "")
               + f"; score {x['score']:.2f})")
+    if isinstance(r, dict) and r.get("sound"):
+        print("  the video's own sound (with the singer) was kept there: it's mixed again in half a minute, and before any publish")
     if fit.get("unsure"):
         print(f"  {fit['unsure']} moved line{'s' if fit['unsure'] != 1 else ''}: not sure where the words are sung, so they keep their old "
               "spacing (check them: ks look, then ks word)")

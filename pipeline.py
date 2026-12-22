@@ -1735,6 +1735,8 @@ json.dump({"offset": round(off, 2), "lines": len(out_lines), "skipped": skipped,
            "duration": round(duration, 1), "seconds": round(time.time() - t0), "encoded": "x264",
            "confidence": CONF, "pipeline": versions.VERSION, "backing": backing_kept, "voice_swaps": swaps_used,
            "gpu_peaks": GPU_PEAKS or None, "resumed": MEMO.used or None,
+           # where the video's own sound stays (null: to the end); soundmix.py mixes again when lines move into it
+           "kept": ([[-FADE, round(pre, 2)]] if pre else []) + [[round(a, 2), round(b, 2)] for a, b in mids] + ([[round(post, 2), None]] if post else []),
            "video_check": {"lyrics_lang": videocheck.lyrics_language([t for _, t in synced]) if SCRIPT == "latin" else None,
                            "sung": SUNG, "album": ALBUM, "source": source,
                            "lyrics_end": round(float(synced[-1][0]), 1) if synced and not untimed else None}},
