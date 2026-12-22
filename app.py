@@ -33,6 +33,7 @@ import encore  # noqa: E402
 import bundle  # noqa: E402
 import pitch as pitchmod  # noqa: E402
 import guidevocals  # noqa: E402
+import libfile  # noqa: E402
 import loudness  # noqa: E402
 import schemalite  # noqa: E402
 import gpu as gpumod  # noqa: E402
@@ -170,9 +171,7 @@ def publish_lyrics(jid, base):
     for src, ext in [(job_path(jid, "lyrics.ass"), ".ass")] + [(job_path(jid, variant_name(m)), f".{m}.ass") for m in MODES]:
         if not os.path.exists(src):
             continue
-        tmp = f"{MV_DIR}/.{base}{ext}.part"
-        shutil.copyfile(src, tmp)
-        os.replace(tmp, f"{MV_DIR}/{base}{ext}")
+        libfile.put(src, f"{MV_DIR}/{base}{ext}")
         have.add(ext)
     for m in MODES:  # a mode the song no longer has (its original lines were removed)
         if f".{m}.ass" not in have and os.path.exists(f"{MV_DIR}/{base}.{m}.ass"):
@@ -2452,9 +2451,7 @@ async def publish_version(jid: str, key: str, req: Request):
         if os.path.exists(f"{MV_DIR}/{base}.mp4") and base != meta.get("published_as"):
             raise HTTPException(400, "a song with that name is already in the library")
         os.makedirs(MV_DIR, exist_ok=True)
-        tmp = f"{MV_DIR}/.{base}.mp4.part"
-        shutil.copyfile(videoswap.entry_video(job_path(jid), key), tmp)
-        os.replace(tmp, f"{MV_DIR}/{base}.mp4")
+        libfile.put(videoswap.entry_video(job_path(jid), key), f"{MV_DIR}/{base}.mp4")
         publish_lyrics(jid, base)
         guidevocals.write(job_path(jid), MV_DIR, [base], log)  # the song's own sound: its vocals (never stops a publish)
         meta.update(published=time.time(), published_as=base, unpublished_changes=False, lyrics_published=time.time(),
@@ -4112,9 +4109,7 @@ def do_publish(jid, remove, actor):
             raise HTTPException(400, "can only remove the listed old versions")
         base = final_base(job)
         os.makedirs(MV_DIR, exist_ok=True)
-        tmp = f"{MV_DIR}/.{base}.mp4.part"
-        shutil.copyfile(job_path(jid, "out.mp4"), tmp)
-        os.replace(tmp, f"{MV_DIR}/{base}.mp4")
+        libfile.put(job_path(jid, "out.mp4"), f"{MV_DIR}/{base}.mp4")
         publish_lyrics(jid, base)
         removed = [name for name in remove if remove_lib_file(name)]
         replaced = remove_replaced_copies(job, base)

@@ -11,6 +11,8 @@ doesn't match the new video is worse than none) and the catalog says null.
 """
 import json, os, shutil, subprocess
 
+import libfile
+
 EXT = ".vocals.m4a"
 SRC = "vocals.m4a"
 MAX_KBPS = 160     # above this (or not AAC): made again at 128 kb/s
@@ -47,6 +49,8 @@ def needs_encode(path):
 
 
 def _put(src, dst, encode):
+    if not encode and libfile.same(src, dst):   # (it's there already: see libfile.py)
+        return
     d, name = os.path.split(dst)
     tmp = os.path.join(d, f".{name}.part.m4a")
     try:
@@ -57,7 +61,8 @@ def _put(src, dst, encode):
                 raise RuntimeError("ffmpeg: " + (r.stderr or "").strip()[-200:])
         else:
             shutil.copyfile(src, tmp)
-        os.replace(tmp, dst)
+        if not libfile.same(tmp, dst):
+            os.replace(tmp, dst)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)

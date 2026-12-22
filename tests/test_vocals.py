@@ -152,6 +152,27 @@ class GuideVocals(unittest.TestCase):
         self.assertTrue(os.path.isfile(lib(A.load(jid2)["published_as"] + ".mp4")))
         self.assertEqual(GV.write(A.job_path(jid2), A.MV_DIR, [], None), [])
 
+    def test_publishing_again_leaves_the_files_that_are_the_same(self):
+        """A changed word is a new lyric file; the video and the guide vocals keep their dates (and so their ETags: a box that
+        syncs doesn't fetch them again)."""
+        for vocals in ("aac", "big"):   # (copied, and made again at 128 kb/s)
+            jid = make_song("Same", f"Files {vocals}", vocals=vocals)
+            base = A.load(jid)["published_as"]
+            lib = lambda ext: os.path.join(A.MV_DIR, base + ext)
+            for ext in (".mp4", ".ass", ".vocals.m4a"):
+                os.utime(lib(ext), (1e9, 1e9))
+            pub(jid)
+            self.assertEqual([os.path.getmtime(lib(ext)) for ext in (".mp4", ".ass", ".vocals.m4a")], [1e9] * 3)
+            with open(A.job_path(jid, "lyrics.ass"), "a") as f:
+                f.write("; another line\n")
+            pub(jid)
+            self.assertEqual([os.path.getmtime(lib(ext)) == 1e9 for ext in (".mp4", ".ass", ".vocals.m4a")], [True, False, True])
+            size = os.path.getsize(lib(".mp4"))
+            open(A.job_path(jid, "out.mp4"), "wb").write(b"V" * size)   # (another picture of the same size)
+            pub(jid)
+            self.assertGreater(os.path.getmtime(lib(".mp4")), 1e9)
+            self.assertEqual([f for f in os.listdir(A.MV_DIR) if f.startswith(".") and ".part" in f], [])
+
     def test_rename_moves_it(self):
         jid = make_song("Vox Artist", "Old Name")
         old = A.load(jid)["published_as"]
