@@ -6987,7 +6987,7 @@ async def agent_frame(jid: str, t: float, width: int = 960):
     os.close(fd)
     try:
         r = await asyncio.to_thread(subprocess.run, ["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.2f}", "-copyts", "-i",
-                                    os.path.join(jd, "out.mp4"), "-vf", f"subtitles='{ass}':fontsdir='{fonts}',scale={width}:-2",
+                                    os.path.join(jd, "out.mp4"), "-vf", f"ass='{ass}':fontsdir='{fonts}',scale={width}:-2",
                                     "-frames:v", "1", out], capture_output=True, text=True, timeout=120)
         data = open(out, "rb").read() if os.path.getsize(out) else b""
     finally:

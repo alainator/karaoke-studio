@@ -64,13 +64,25 @@ class Plan(unittest.TestCase):
         for _ in range(300):
             spans, t = [], rnd.uniform(0, 12)
             for _ in range(rnd.randint(1, 40)):
-                a = max(t, spans[-2][1] + 0.4 if len(spans) > 1 else 0.0)      # (the row's last line gets its 0.4 s)
+                a = max(t, spans[-2][1] + 0.72 if len(spans) > 1 else 0.0)     # (its row has been free for a moment)
                 b = a + rnd.uniform(0.2, 7)
                 spans.append((a, b))
-                t = a + rnd.choice([0.05, 0.3, 1.0, b - a, b - a + 0.2, b - a + 9])
+                t = a + rnd.choice([0.55, 1.0, b - a + 0.55, b - a + 9])
             starts, ends = [a for a, _ in spans], [b for _, b in spans]
             leads = [rnd.choice([2.0, 3.0]) for _ in spans]
             self.assertEqual(plan_rows(starts, ends, leads), as_before(starts, ends, leads))
+
+    def test_no_line_shows_up_only_when_its_sung(self):
+        # 0.4-0.7 s after its row's last line: that one goes sooner, as with less time between them
+        for gap in (0.2, 0.36, 0.41, 0.5, 0.6, 0.69, 0.75):
+            shows, hides, rows = self.plan((10, 12), (12.05, 12.1), (12 + gap, 14))
+            if rows[2] == 0:
+                self.assertGreaterEqual(round(12 + gap - shows[2], 3), LEAD_MIN - 0.01, gap)
+                self.assertGreaterEqual(shows[2], hides[0])
+        # two voices that begin together show together
+        shows, _, _ = self.plan((10, 12), (20, 22), (20.1, 23))
+        self.assertAlmostEqual(shows[1], 18.0)
+        self.assertLessEqual(shows[2] - shows[1], 0.1001)
 
     def test_the_row_is_kept_when_shortening_is_enough(self):
         shows, hides, rows = self.plan((10, 12), (12.1, 12.3), (12.38, 14))    # 0.38 s between the first and the third

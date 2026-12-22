@@ -263,6 +263,9 @@ class _Fonts:
             self.main, self.cjk, self.bold = "Arial", "Droid Sans Fallback", -1
             self.measure_main, self.measure_cjk = arial, droid
             self.others = [x for x in (droid,) if x]
+        if embed:   # (Thai, Hindi, Tamil...: measured in the font they're drawn in)
+            from fonts import script_infos
+            self.others = [*self.others, *script_infos(texts)]
 
     @staticmethod
     def _classic():
@@ -294,7 +297,7 @@ class _Fonts:
             f = rtl_font(text)
             if f:
                 pairs = "".join(p for p in ("()", "[]", "<>", "\u00ab\u00bb", "\u2039\u203a") if p[0] in text or p[1] in text)
-                return self._use(f, text + RTL.NBSP + pairs)   # (a bracket is drawn as the other one of its pair)
+                return self._use(f, text + RTL.NBSP + pairs + RTL.joined_forms(text))   # (a bracket is drawn as the other one of its pair)
         return arial
 
     def other(self, text):
@@ -456,7 +459,7 @@ def plan_rows(starts, ends, leads, twins=()):
             swapped = 0     # the screen is empty: the usual turns again
         over = max(over, ends[i])
         row = own = (i + swapped) % 2
-        close = own in held and after(ends[held[own]] + 0.4, starts[i])
+        close = own in held and after(ends[held[own]] + 0.45 + LEAD_MIN, starts[i])
         twin = twins[i] if twins else None
         if close and twin is not None and rows[twin] is not None:
             rows[i], ends[twin] = None, max(ends[twin], ends[i])
@@ -477,7 +480,8 @@ def plan_rows(starts, ends, leads, twins=()):
                 hides[p] = show = min(ends[p] + LINGER_MIN, starts[i])
                 show = max(show, want)
         if i >= 1:
-            show = max(show, starts[i - 1] - 0.2)  # don't appear before the previous line starts
+            # don't appear before the previous line starts (one that begins with it shows with it)
+            show = max(show, starts[i - 1] - 0.2 if starts[i] - starts[i - 1] > 0.5 else shows[i - 1])
         shows[i], rows[i], held[row] = max(0.0, min(show, starts[i])), row, i
     for r, p in held.items():
         hides[p] = ends[p] + linger(r)

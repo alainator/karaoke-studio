@@ -74,7 +74,7 @@ class Fonts(unittest.TestCase):
         make_font(at("NotoSansJP-Black.otf"), "Noto Sans JP Black", ASCII + "éü♪●らだ…", asc=1160, desc=288)
         make_font(at("NotoSansKR-Black.otf"), "Noto Sans KR Black", ASCII + "\ub77c\ub2e4", asc=1160, desc=288)
         make_font(at("NotoSans-Black.ttf"), "Noto Sans Black", ASCII + "éüłęğışіїйла…", asc=1124, desc=395)
-        make_font(at("NotoSansArabic-Black.ttf"), "Noto Sans Arabic Blk", ASCII + R.NBSP + "لانو،", asc=1431, desc=738)
+        make_font(at("NotoSansArabic-Black.ttf"), "Noto Sans Arabic Blk",ASCII + R.NBSP + "لانو،ﻧﻨﻦﻟﻠﻞﺎﻮﺏ", asc=1431, desc=738)
         make_font(at("NotoSansHebrew-Black.ttf"), "Noto Sans Hebrew Black", ASCII + R.NBSP + "לה", asc=1068, desc=292)
 
 
@@ -162,6 +162,12 @@ class Songs(Fonts):
         self.assertTrue(cut and all("\\fnNoto Sans Arabic Blk" in l for l in cut))
         self.assertEqual(set(carried(self.ass(line(20, "לה", "לה")))), {"Noto Sans JP Black", "Noto Sans Hebrew Black"})
 
+    def test_the_joined_shapes_are_there_too(self):
+        """A player that shapes without HarfBuzz (ffmpeg's subtitles= filter) asks the font for them."""
+        got = carried(self.ass(line(20, LA, NU)))["Noto Sans Arabic Blk"]
+        self.assertTrue(set("ﻧﻨﻦﻟﻠﻞﺎﻮ") <= got)
+        self.assertNotIn("ﺏ", got)                                             # (only those of the letters in the song)
+
     def test_brackets_are_there_both_ways(self):
         got = carried(self.ass(line(20, f"({LA}", NU)))                        # (from the right a bracket is drawn as its pair)
         self.assertTrue({"(", ")"} <= got["Noto Sans Arabic Blk"])
@@ -177,6 +183,15 @@ class Songs(Fonts):
         size = f.height / 10                                                   # a tenth of a pixel per unit
         self.assertAlmostEqual(f.shaped(LA + NU, size, True), 4 * 60, delta=0.5)
         self.assertAlmostEqual(f.descent + f.ascent, f.height)
+
+    def test_other_scripts_are_measured_in_their_own_font(self):
+        """A Tamil line measured with a guess came out narrower than it is drawn, and broke into a row nobody planned for."""
+        from assgen import _Fonts
+        ta = "கல"
+        make_font(os.path.join(F.FONT_DIR, "NotoSansTamil-Regular.ttf"), "Noto Sans Tamil", ASCII + ta, width=1300, asc=1160, desc=288)
+        self.forget()
+        f = _Fonts([ta, "la"], "ta", True, True, [ta, "la"])
+        self.assertAlmostEqual(f.width(ta, 100) / f.width("la", 100), 1300 / 600, delta=0.05)
 
     def test_without_the_fonts_the_lines_are_drawn_all_the_same(self):
         for n in ("NotoSans-Black.ttf", "NotoSansArabic-Black.ttf"):

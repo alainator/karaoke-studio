@@ -19,7 +19,7 @@ Its Latin, Greek and Cyrillic lack many accented letters (Polish, Turkish, Czech
 has no Arabic or Hebrew: wide_font() and rtl_font() are the Black weights of Noto Sans that do (same licence), for the
 songs that need them.
 """
-import functools, hashlib, io, os, re, sys, time, urllib.request
+import functools, hashlib, io, os, re, sys, threading, time, urllib.request
 
 from romanize import SCRIPTS, SCRIPT_RE
 
@@ -74,12 +74,13 @@ def font_path(file_name):
         os.makedirs(FONT_DIR, exist_ok=True)
         folder, sha = FILES[file_name]
         req = urllib.request.Request(folder + file_name, headers={"User-Agent": "karaoke-studio"})
-        data = urllib.request.urlopen(req, timeout=60).read()
+        data = urllib.request.urlopen(req, timeout=10).read()   # (a save waits for it)
         if hashlib.sha256(data).hexdigest() != sha:
             raise ValueError("the download isn't the expected file (its SHA-256 differs)")
-        with open(path + ".tmp", "wb") as f:
+        tmp = f"{path}.{os.getpid()}-{threading.get_ident()}.tmp"   # (two renders may fetch it at the same time)
+        with open(tmp, "wb") as f:
             f.write(data)
-        os.replace(path + ".tmp", path)
+        os.replace(tmp, path)
         return path
     except Exception as e:
         print(f"fonts: no {file_name} ({str(e)[:120]})", file=sys.stderr)
@@ -233,6 +234,12 @@ def rtl_font(text):
     """FontInfo of the heavy font for a line in Arabic (Persian, Urdu) or Hebrew letters; None if it can't be had."""
     he, ar = len(SCRIPT_RE["hebrew"].findall(text)), len(SCRIPT_RE["arabic"].findall(text))
     return _info(f"NotoSans{'Hebrew' if he > ar else 'Arabic'}-{LYRIC_WEIGHT}.ttf") if he or ar else None
+
+
+def script_infos(texts):
+    """FontInfo of the Noto fonts embed_for() adds for these texts (Thai, Tamil...), to measure those letters with."""
+    joined = "".join(texts)
+    return [f for s, (_, _, noto, _) in SCRIPTS.items() if noto and SCRIPT_RE[s].search(joined) for f in [_info(f"{noto}-Regular.ttf")] if f]
 
 
 def lyric_fonts(texts, lang=None):

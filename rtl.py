@@ -27,6 +27,17 @@ def has_rtl(text):
     return bool(text) and bool(RTL_RE.search(text))
 
 
+def joined_forms(text):
+    """The joined shapes of a text's Arabic letters as characters of their own (U+FB50-FEFF): what a renderer that shapes
+    without HarfBuzz (ffmpeg's subtitles= filter) asks the font for."""
+    have, out = set(text), ["\ufeff"] if "\u0644" in text else []   # (FEFF: what is left where l and a became one)
+    for c in map(chr, [*range(0xfb50, 0xfe00), *range(0xfe70, 0xff00)]):
+        d = unicodedata.normalize("NFKC", c)
+        if d != c and (len(d) == 1 or len(d) == 2 and d[0] == "\u0644") and set(d) <= have:
+            out.append(c)
+    return "".join(out)
+
+
 def plain(text):
     return _MARKS.sub("", text)
 
