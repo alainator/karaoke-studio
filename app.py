@@ -8,7 +8,7 @@ Search (YouTube + LRCLIB) -> job (pipeline.py subprocess, one at a time on the G
 plays (optionally deleting the older YouTube lyric version), listed in its catalog.json.
 There is no login of its own: put it behind an authenticating reverse proxy, or keep it on 127.0.0.1.
 """
-import argparse, asyncio, hashlib, http.cookiejar, ipaddress, json, math, os, queue, re, secrets, shutil, sqlite3, subprocess, sys
+import argparse, asyncio, glob, hashlib, http.cookiejar, ipaddress, json, math, os, queue, re, secrets, shutil, sqlite3, subprocess, sys
 import threading, time, uuid
 import logging, logging.handlers
 import unicodedata, urllib.error, urllib.parse, urllib.request
@@ -1023,7 +1023,8 @@ def get_lines(jid: str):
             "offset": job.get("offset", 0.0),
             "can_reset": os.path.exists(job_path(jid, "words.orig.json")),
             "skipped": (job.get("result") or {}).get("skipped", []),
-            "duration": (job.get("result") or {}).get("duration")}
+            "duration": (job.get("result") or {}).get("duration"),
+            "fitting": fits_running(jid)}    # (word fits after a save that are still listening: GET .../fitted/{token})
 
 
 def _valid_lines(raw, duration):
@@ -1131,6 +1132,7 @@ def _mix_sound(jid, plan, progress):
             job, keys = load(jid), videoswap.mark_stale(jd)
             os.replace(tmp, video)
             job["sound"] = {"kept": soundmix.plain(want), "at": time.time(), "voice": voice}
+            job["video_v"] = time.time()   # (a page must fetch it again, also when a custom video fails below)
             save(jid, job)
     finally:
         if os.path.exists(tmp):
@@ -1238,7 +1240,30 @@ FIT_SECS = 90.0       # ... and about this long (on a busy CPU; nobody waits for
 FIT_LOCK = threading.Lock()
 _fitter = [None]      # the aligner process (wordscore.Worker), one for the whole app
 _fits, _fits_lock = {}, threading.Lock()   # fits after a save: token -> {"jid", "at", "done": Event, "rep"}
-_refits = {}          # per song: [(a line's words before its fit, after)], for a page that still has the old ones
+_refits = {}          # per song: [[a line's words before its fit, after]], for a page that still has the old ones
+
+
+def refits(jid, add=None):
+    """The song's last word fits (kept in its folder: a page may be open longer than the studio runs). add: more of them
+    (under the lock)."""
+    p = job_path(jid, "refits.json")
+    if jid not in _refits:
+        try:
+            _refits[jid] = json.load(open(p))
+        except (OSError, ValueError):
+            _refits[jid] = []
+    if add:
+        _refits[jid] = (_refits[jid] + [[a, b] for a, b in add])[-200:]
+        with open(p + ".tmp", "w") as f:
+            json.dump(_refits[jid], f, ensure_ascii=False)
+        os.replace(p + ".tmp", p)
+    return _refits[jid]
+
+
+def fits_running(jid):
+    """The tokens of this song's word fits that are still listening."""
+    with _fits_lock:
+        return [t for t, x in _fits.items() if x["jid"] == jid and not x["done"].is_set()]
 
 
 def fit_device():
@@ -1315,23 +1340,28 @@ def fit_listen(jid, job, lines):
     return out, loud
 
 
-def fit_words(jid, job, lines, actor):
+def fit_words(jid, job, lines, actor, bases=None):
     """Where the words of these lines (lists of [start, end, word]) are sung. -> {"lines": the ones it's sure about and
     that change: [{"was", "words", "most", "shift", "score"}], "unsure": how many it isn't sure about, "late": how many it
-    had no time for}. A person's line keeps its start and end."""
+    had no time for}. A person's line keeps its start and end. bases: per line None, or its words in the spacing they had
+    before their last fit: a line that comes back from a wrong place gets that spacing again when it isn't sure ("back")."""
     rep = {"lines": [], "unsure": 0, "late": max(0, len(lines) - FIT_LINES)}
     lines = lines[:FIT_LINES]
     if not lines or not os.path.isfile(job_path(jid, "vocals.m4a")):
         return rep
     heard, loud = fit_listen(jid, job, lines)
     free, lang = actor.get("kind") in ("agent", "ks"), (job.get("result") or {}).get("lang")
-    for w, sp in zip(lines, heard):
+    for w, sp, base in zip(lines, heard, bases or lines):
+        base = base or w
         if sp is None:
             rep["late"] += 1
             continue
-        r, f = wordfit.report(w, sp), wordfit.fit(w, sp, free, loud, lang)
+        r, f = wordfit.report(base, sp), wordfit.fit(base, sp, free, loud, lang)
         if f is None:
             rep["unsure"] += not r["sure"]
+            if wordfit.same(base, w):
+                continue
+            rep["lines"].append({"was": w, "words": base, "back": True, "most": 0.0, "shift": 0.0, "score": r["score"]})
             continue
         rep["lines"].append({"was": w, "words": f, "most": round(max(abs(x[0] - y[0]) for x, y in zip(w, f)), 2),
                              "shift": round(f[0][0] - w[0][0], 2), "score": r["score"]})
@@ -1350,9 +1380,14 @@ def fit_saved(jid, eid, todo, actor, what):
     as it is. todo: [(the line's words as saved, the line it was before the edit or None)]. -> fit_words' report, with
     each line's number now, and "changed": how many weren't there any more."""
     rep, job = None, load(jid)
-    if todo and os.path.isfile(job_path(jid, "vocals.m4a")):
-        at = _sound_id(jid, job)
-        rep = fit_words(jid, job, [w for w, _ in todo], actor)
+    for _ in range(3):   # (an offset changed or the song was cut while it listened: once more, with the sound as it is)
+        if not todo or not os.path.isfile(job_path(jid, "vocals.m4a")):
+            break
+        at, fits = _sound_id(jid, job), refits(jid)
+        rep = fit_words(jid, job, [w for w, _ in todo], actor, [o and wordfit.before_fit(fits, o["words"], w) for w, o in todo])
+        job = load(jid)
+        if job["status"] != "done" or _sound_id(jid, job) == at:
+            break
     if not rep or not rep["lines"]:
         return dict(rep or {"lines": [], "unsure": 0, "late": 0}, changed=0)
     got, put = rep["lines"], []
@@ -1380,7 +1415,7 @@ def fit_saved(jid, eid, todo, actor, what):
             if job.get("published") and changed:
                 job["unpublished_changes"] = True
             save(jid, job)
-            _refits[jid] = (_refits.get(jid, []) + [(x["was"], x["words"]) for _, x in put])[-200:]
+            refits(jid, [(x["was"], x["words"]) for _, x in put])
     rep["lines"] = sorted((dict(x, line=next(i for i, y in enumerate(lines) if y is l) + 1) for l, x in put), key=lambda x: x["line"])
     rep["changed"] = len(got) - len(put)
     if put:
@@ -1397,22 +1432,58 @@ def fit_saved(jid, eid, todo, actor, what):
     return rep
 
 
-def fit_start(jid, *a):
+def _fit_note(jid, token, entry=None):
+    """What a word fit still has to listen to, in the song's folder until it's done (a restart in between: resume_fits)."""
+    p = job_path(jid, "fit-waiting.json")
+    with _fits_lock:
+        try:
+            d = json.load(open(p))
+        except (OSError, ValueError):
+            d = {}
+        d.pop(token, None)
+        if entry:
+            d[token] = entry
+        if d:
+            with open(p + ".tmp", "w") as f:
+                json.dump(d, f, ensure_ascii=False)
+            os.replace(p + ".tmp", p)
+        elif os.path.exists(p):
+            os.remove(p)
+
+
+def resume_fits():
+    """At startup: the lines whose words were still waiting for a fit when the studio stopped."""
+    for p in glob.glob(os.path.join(JOBS, "*", "fit-waiting.json")):
+        jid = os.path.basename(os.path.dirname(p))
+        try:
+            d = json.load(open(p))
+            os.remove(p)
+            if load(jid)["status"] == "done":
+                for x in d.values():
+                    fit_start(jid, x["eid"], x["todo"], x["actor"], x["what"])
+        except Exception as e:
+            log.warning("word fit %s, after a restart: %s", jid, e)
+
+
+def fit_start(jid, eid, todo, actor, what):
     """fit_saved in the background. -> its token (GET /api/jobs/{id}/fitted/{token} waits for the report)."""
-    token, f = secrets.token_hex(8), {"jid": jid, "at": time.time(), "done": threading.Event(), "rep": None}
+    token, f = secrets.token_hex(8), {"jid": jid, "at": time.time(), "done": threading.Event(), "rep": None, "was": [w for w, _ in todo]}
     with _fits_lock:
         for k in [k for k, x in _fits.items() if x["done"].is_set() and time.time() - x["at"] > 900]:
             del _fits[k]
         _fits[token] = f
+    _fit_note(jid, token, {"eid": eid, "todo": todo, "actor": actor, "what": what})
 
     def go():
         try:
-            f["rep"] = fit_saved(jid, *a)
+            f["rep"] = fit_saved(jid, eid, todo, actor, what)
         except Exception as e:   # the edit is saved; its lines keep the words they have
             log.warning("word fit %s: %s", jid, e)
             f["rep"] = {"lines": [], "unsure": 0, "late": 0, "changed": 0, "error": "couldn't listen just now"}
         finally:
             f["done"].set()
+            if os.path.isdir(job_path(jid)):
+                _fit_note(jid, token)
     threading.Thread(target=go, daemon=True, name="wordfit").start()
     return token
 
@@ -1434,7 +1505,7 @@ def fit_look(jid, job, lines, picks):
     for i, w, sp in zip(picks, ws, heard):
         if sp is None:
             break
-        out.append(dict(wordfit.report(w, sp), line=i + 1, words=[{"word": x[2], "now": x[0], "heard": s and round(s[0], 2),
+        out.append(dict(wordfit.report(w, sp), line=i + 1, timed=bool(lines[i].get("timed")), words=[{"word": x[2], "now": x[0], "heard": s and round(s[0], 2),
                         "score": s and round(s[2], 2), "agree": s[3] if s else 0} for x, s in zip(w, sp)],
                         fit=wordfit.fit(w, sp, False, loud, lang)))
     return out
@@ -1498,7 +1569,8 @@ async def fitted(jid: str, token: str):
 
 def _fit_answer(jid, rep):
     job = load(jid)
-    return {"edited": job.get("edited"), "fit": rep, **({"sound": True} if sound_plan(jid, job) else {})}
+    return {"edited": job.get("edited"), "fit": rep, "unpublished_changes": bool(job.get("published") and job.get("unpublished_changes")),
+            **({"sound": True} if sound_plan(jid, job) else {})}
 
 
 @app.post("/api/jobs/{jid}/lines")
@@ -1518,8 +1590,12 @@ async def put_lines(jid: str, req: Request):
         wp = job_path(jid, "words.json")
         old, old_cast = load_lines(wp), load_cast(wp)
         lines = _valid_lines(b.get("lines"), (job.get("result") or {}).get("duration"))
-        again = wordfit.stale(_refits.get(jid) or [], old, lines, fit)
+        again = wordfit.stale(refits(jid), old, lines, fit)
         wordfit.mark_timed(old, lines)
+        if fit:
+            with _fits_lock:
+                waiting = [w for x in _fits.values() if x["jid"] == jid and not x["done"].is_set() for w in x["was"]]
+            again |= wordfit.still_waiting(waiting, old, lines)
         cast = b.get("cast")
         cast = [str(x).strip()[:40] for x in cast if str(x).strip()][:8] if isinstance(cast, list) else old_cast
         for l in lines:
@@ -1927,7 +2003,10 @@ async def trim_song(jid: str, req: Request):
             # sound_full: what the untrimmed copy (which trimtools makes at the first trim and always cuts from) keeps of
             # the video's own sound
             if not job.get("trim"):
-                shutil.rmtree(os.path.join(jd, trimtools.KEEP), ignore_errors=True)   # (left from a trim that was removed)
+                keep = os.path.join(jd, trimtools.KEEP, "out.mp4")
+                if os.path.exists(keep) and soundmix.length(videoswap.official_file(jd)) > soundmix.length(keep) - 0.1:
+                    shutil.rmtree(os.path.dirname(keep), ignore_errors=True)   # (left from a trim that was removed)
+                # (else the song is shorter than its copy: a first trim that stopped halfway, and the copy is the only whole one)
                 job["sound_full"] = soundmix.plain(soundmix.current(jd, job))
             elif not isinstance(job.get("sound_full"), list):   # trimmed before this was noted, or remade since: as it was rendered
                 job["sound_full"] = soundmix.plain(soundmix.original(jd, dict(job, trim=None)))
@@ -3592,7 +3671,7 @@ def merge_remake(jid):
             words = remap_words(n["words"], " ".join(w[2] for w in l["words"]))
         ww = l.get("wwho") if l.get("wwho") and len(l["wwho"]) == len(words) else None
         # syllables: theirs (they follow their words onto the new timing), else the remake's own from the melody
-        out.append(dict(l, words=words, wwho=ww, syl=l.get("syl") or n.get("syl"), weak=n.get("weak"), why=n.get("why")))
+        out.append(dict(l, words=words, wwho=ww, syl=l.get("syl") or n.get("syl"), weak=n.get("weak"), why=n.get("why"), timed=False))
         changed += 1
     # lines the remake found that the old version didn't have at all (the user deleting a line is respected)
     paired_new = set(a2n.values())
@@ -3965,7 +4044,11 @@ async def publish(jid: str, req: Request):
     if not b.get("anyway"):
         await asyncio.to_thread(refuse_unsingable, jid)
     await asyncio.to_thread(ready_to_publish, jid)
-    return do_publish(jid, [str(x) for x in b.get("remove", [])], agents.actor_of(req))
+    r = do_publish(jid, [str(x) for x in b.get("remove", [])], agents.actor_of(req))
+    if fits_running(jid):   # (a busy machine: it has waited long enough)
+        r["message"] += "; the words of the lines moved last are still being placed: publish again once they are"
+        r["words_pending"] = True
+    return r
 
 
 def do_publish(jid, remove, actor):
@@ -6948,6 +7031,7 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, default=5570)
     a = ap.parse_args()
     recover_jobs()
+    resume_fits()
     recover_automake()
     recover_imports()
     threading.Thread(target=worker, daemon=True).start()

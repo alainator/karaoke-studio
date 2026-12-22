@@ -148,10 +148,10 @@ def voice_level(out, voc, sr=22050):
     o, v = (np.fft.rfft(x[at] * win, axis=1)[:, band] for x in (np.asarray(out, np.float64), np.asarray(voc, np.float64)))
     p = np.abs(v) ** 2
     q = o * np.conj(v) / (p + 1e-12)
-    use = (p > max(0.1 * np.percentile(p, 90), 1e-4 * p.max(), 1e-9)) & (np.abs(q.imag) < 0.06) & (q.real > 0.9) & (q.real < 1.9)
+    use = (p > max(0.1 * np.percentile(p, 90), 1e-4 * p.max(), 1e-9)) & (np.abs(q.imag) < 0.06) & (q.real > 0.9) & (q.real < 2.8)
     if use.sum() < 200:
         return None
-    h, e = np.histogram(q.real[use], bins=np.arange(0.9, 1.9, 0.01))
+    h, e = np.histogram(q.real[use], bins=np.arange(0.9, 2.8, 0.01))
     mode = e[int(np.argmax(np.convolve(h, np.exp(-0.5 * (np.arange(-9, 10) / 3.0) ** 2), "same")))] + 0.005
     return round(max(1.0, float(np.median(q.real[use & (np.abs(q.real - mode) < 0.06)]))), 3)
 
@@ -196,7 +196,7 @@ def mix(video, vocals, now, want, out, source=None, inst=None, voice=1.0):
         graph = (f"[0:a:0]{fmt}[m];[1:a:0]{fmt},volume='{voice:.3f}*(({gain(want)})-({gain(now)}))':eval=frame:precision=float[v];"
                  "[m][v]amix=inputs=2:duration=first:normalize=0[a]")
     r = subprocess.run(["ffmpeg", "-v", "error", "-y", *args, "-filter_complex", graph, "-map", "0:v:0", "-map", "[a]", "-c:v", "copy",
-                        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], capture_output=True, text=True)
+                        "-c:a", "aac", "-b:a", "192k", "-t", f"{length(video):.3f}", "-movflags", "+faststart", out], capture_output=True, text=True)
     if r.returncode or not os.path.exists(out):
         raise RuntimeError("couldn't mix the sound: " + ((r.stderr or "").strip().splitlines() or ["ffmpeg failed"])[-1][:200])
     if abs(length(out) - length(video)) > 0.3:

@@ -94,6 +94,7 @@ dialog.ask .row { justify-content: flex-end; margin-top: 14px; }
 .edtab tr.cur input.tx { border-color: var(--accent); }
 .edtab tr.sel td { background: var(--sel-tint); }
 .weakmark { color: var(--warn); margin-left: 4px; cursor: pointer; font-weight: 700; font-size: 16px; line-height: 1; }
+.handmark { margin-left: 4px; cursor: pointer; font-size: 12px; line-height: 1; }
 .lnote { font-size: 12.5px; margin-top: 4px; color: var(--muted); padding-left: 8px; border-left: 3px solid var(--line); }
 .lnote b { color: var(--info); font-weight: 700; }
 .lnote.agent { border-left-color: var(--info); }
@@ -1211,6 +1212,7 @@ async function initEditor(id, j) {
   if (currentJob !== id) return;
   ed = {id, j, lines: d.lines, cast: d.cast || [], shown: d.orig_shown || {}, ripple: rippleDefault, sel: null, dirty: false, spec: lsFlag("ks-spec", false), snap: lsFlag("ks-snap", true), fit: lsFlag("ks-fit", true), onsets: null, specImg: null, canReset: d.can_reset, skipped: d.skipped || [], view: {span: 12, start: 0}, peaks: null};
   FITS.forEach(useFit);
+  (d.fitting || []).forEach(t => takeFit(id, t));  // (saved a moment ago, here or on another page)
   loadHistory(id);
   api(`/api/jobs/${id}/peaks`).then(p => { if (ed && ed.id === id) { ed.peaks = p; drawWave(); } }).catch(() => {});
   api(`/api/jobs/${id}/onsets`).then(o => { if (ed && ed.id === id) { ed.onsets = o.onsets; drawWave(); } }).catch(() => {});
@@ -1299,7 +1301,7 @@ function initWave() {
       .sort((p, q) => Math.min(Math.abs(x - p.x0), Math.abs(x - p.x1)) - Math.min(Math.abs(x - q.x0), Math.abs(x - q.x1)))[0];
     if (pc) {  // a syllable: its edges stretch it (the shared boundary moves for both), its middle moves it
       const mode = x <= pc.x0 + 5 ? "left" : x >= pc.x1 - 5 ? "right" : "move", l = ed.lines[pc.i];
-      waveDrag = {piece: pc, i: pc.i, mode, x0: x, orig: JSON.parse(JSON.stringify(l.words)), origSyl: JSON.parse(JSON.stringify(l.syl)), after: []};
+      waveDrag = {piece: pc, l, mode, x0: x, orig: JSON.parse(JSON.stringify(l.words)), origSyl: JSON.parse(JSON.stringify(l.syl)), after: []};
       ed.sel = pc.i;
       c.setPointerCapture(e.pointerId);
       return;
@@ -1307,8 +1309,9 @@ function initWave() {
     const hit = (ed._blocks || []).find(b => x >= b.x0 - 6 && x <= b.x1 + 6 && y >= b.y0 && y <= b.y1);
     if (hit) {
       const mode = x <= hit.x0 + 6 ? "left" : x >= hit.x1 - 6 ? "right" : "move";
-      waveDrag = {i: hit.i, mode, x0: x, orig: JSON.parse(JSON.stringify(ed.lines[hit.i].words)), origSyl: JSON.parse(JSON.stringify(ed.lines[hit.i].syl || null)),
-                  after: ed.ripple ? ed.lines.slice(hit.i + 1).map(x => JSON.parse(JSON.stringify(x.words))) : []};
+      const l = ed.lines[hit.i];
+      waveDrag = {l, mode, x0: x, orig: JSON.parse(JSON.stringify(l.words)), origSyl: JSON.parse(JSON.stringify(l.syl || null)),
+                  after: ed.ripple ? ed.lines.slice(hit.i + 1).map(x => [x, JSON.parse(JSON.stringify(x.words))]) : []};
       ed.sel = hit.i;
       c.setPointerCapture(e.pointerId);
     } else { v.currentTime = Math.max(0, t); drawWave(); }
@@ -1321,7 +1324,10 @@ function initWave() {
       const b = (ed._blocks || []).find(b => x >= b.x0 - 6 && x <= b.x1 + 6 && yy >= b.y0 && yy <= b.y1);
       c.style.cursor = !b ? "crosshair" : (x <= b.x0 + 6 || x >= b.x1 - 6) ? "ew-resize" : "grab"; return;
     }
-    const l = ed.lines[waveDrag.i], dt = (x - waveDrag.x0) / c.clientWidth * ed.view.span;
+    if (!ed.lines.includes(waveDrag.l)) { waveDrag = null; return; }  // (the editor was loaded again)
+    if (!waveDrag.went && Math.abs(x - waveDrag.x0) < 3) return;      // a click, or an unsteady finger
+    waveDrag.went = true;
+    const l = waveDrag.l, dt = (x - waveDrag.x0) / c.clientWidth * ed.view.span;
     l.words = JSON.parse(JSON.stringify(waveDrag.orig)); l.syl = JSON.parse(JSON.stringify(waveDrag.origSyl));
     if (waveDrag.piece) {
       const {j, k} = waveDrag.piece, p = l.syl[j][k];
@@ -1339,11 +1345,11 @@ function initWave() {
     if (waveDrag.mode === "move") shiftLine(l, dts);
     else if (waveDrag.mode === "left") scaleLine(l, Math.min(a + dts, b - 0.2), b);
     else scaleLine(l, a, Math.max(b + dt, a + 0.2));
-    if (waveDrag.mode === "move") waveDrag.after.forEach((w, k) => { const x = ed.lines[waveDrag.i + 1 + k]; x.words = JSON.parse(JSON.stringify(w)); shiftLine(x, dts); });
+    if (waveDrag.mode === "move") waveDrag.after.forEach(([x, w]) => { x.words = JSON.parse(JSON.stringify(w)); shiftLine(x, dts); });
     fitSyl(l);
     drawWave();
   };
-  c.onpointerup = () => { if (waveDrag) { waveDrag = null; ed.dirty = true; renderEditor(); markCurrent(); } };
+  c.onpointerup = () => { if (waveDrag) { if (waveDrag.went) ed.dirty = true; waveDrag = null; renderEditor(); markCurrent(); } };
   c.onwheel = e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) ed.view.span = Math.min(120, Math.max(3, ed.view.span * (e.deltaY > 0 ? 1.2 : 0.83))); else ed.view.start = Math.max(0, ed.view.start + (e.deltaY + e.deltaX) / c.clientWidth * ed.view.span); ed.view.pinned = Date.now(); drawWave(); };
   const loop = () => {
     if (!ed || !$("#wave")) { waveRaf = null; return; }
@@ -1445,6 +1451,7 @@ document.addEventListener("keydown", e => {
   if (e.code === "KeyS") {
     // tap sync: the selected line (or the first one after the playhead) starts now; then select the next line
     e.preventDefault();
+    if (v.readyState < 1) return toast("The video is still loading");  // (its time reads 0 until then)
     let now = v.currentTime - curOff() - 0.15 * v.playbackRate;  // people tap ~0.15 s (real time) after hearing it
     if (ed.snap) { const got = snapOnset(now + curOff(), 0.25); if (got != null) now = got - curOff(); }  // onto the onset
     let i = ed.sel != null && ed.lines[ed.sel] ? ed.sel : ed.lines.findIndex(l => l.words[0][0] >= now - 0.5);
@@ -1458,6 +1465,7 @@ document.addEventListener("keydown", e => {
   if (e.code === "KeyD") {
     // the selected line (or the one playing) ends now: its words are stretched or squeezed to fit
     e.preventDefault();
+    if (v.readyState < 1) return toast("The video is still loading");
     const now = v.currentTime - curOff() - 0.1 * v.playbackRate;
     let i = ed.sel != null && ed.lines[ed.sel] ? ed.sel : ed.lines.findIndex(l => l.words[0][0] <= now && now <= l.words[l.words.length - 1][1] + 2);
     if (i < 0) return;
@@ -1587,37 +1595,51 @@ function redrawWhenIdle() {
   if (!ed || !$("#editor")) return;  // (left the song)
   const at = document.activeElement, typing = at && at.closest("#editor") && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) && !/checkbox|radio|range/.test(at.type);
   if (waveDrag || held || typing || painting != null || Date.now() - handsOn < 300) { idleT = setTimeout(redrawWhenIdle, 150); return; }
+  if (ed.trim || ed.paste || ed.ai) return drawWave();  // (a full redraw would empty the open box; closing it redraws)
   renderEditor();
 }
 // The studio mixes the sound again when a line now covers a stretch with the original singer: say so, and play it when it's there
 function soundNote(id, r) {
   if (!r.sound) return "";
   clearTimeout(ed.soundT);
-  ed.soundT = setTimeout(() => { if (ed && ed.id === id && currentJob === id) { vid.wasBusy = true; renderVideos(id, ed.j); } }, 34000);
+  const look = () => {  // not while the song plays, or somebody fills in a form there or drags: it reloads the video and the box
+    if (!ed || ed.id !== id || currentJob !== id) return;
+    const at = document.activeElement, pv = $("#pv");
+    if (waveDrag || held || vid.adding || (pv && !pv.paused) || (at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) || Date.now() - handsOn < 1000) { ed.soundT = setTimeout(look, 1500); return; }
+    vid.wasBusy = true; renderVideos(id, ed.j);
+  };
+  ed.soundT = setTimeout(look, 34000);
   return "The sound there gets mixed again in half a minute, without the original singer";
 }
 // After a save the studio listens to the moved lines (seconds) and puts their words on the singing. They come back here:
 // into every line that is still as it was saved. What was changed since then stays.
 const FITS = [];  // the last answers: a song opened again in the middle may have loaded its lines just before
+const following = new Set();  // the fits this page is waiting for
 function useFit(f) {
   if (!ed || ed.id !== f.id) return;
   if (waveDrag) return void setTimeout(() => useFit(f), 250);
   const same = (a, b) => a.length === b.length && a.every((w, k) => w[2] === b[k][2] && Math.abs(w[0] - b[k][0]) < .002 && Math.abs(w[1] - b[k][1]) < .002);
   let n = 0;
-  f.lines.forEach(x => { const l = ed.lines.find(l => same(l.words, x.was)); if (l) { l.words = x.words.map(w => [...w]); fitSyl(l); n++; } });
+  f.lines.forEach(x => { const l = ed.lines.find(l => !l.timed && same(l.words, x.was)); if (l) { l.words = x.words.map(w => [...w]); fitSyl(l); n++; } });
   if (n) redrawWhenIdle();
 }
 async function takeFit(id, token) {
-  let r; const t0 = Date.now();
-  try { do { r = await api(`/api/jobs/${id}/fitted/${token}`); } while (r.running && Date.now() - t0 < 900000); }
-  catch (e) { return; }  // (the studio has them; this page gets them when it's opened again)
+  if (following.has(token)) return;
+  following.add(token);
+  let r, bad = 0; const t0 = Date.now();
+  while (!r || r.running) {
+    if (Date.now() - t0 > 900000) return;
+    try { r = await api(`/api/jobs/${id}/fitted/${token}`); bad = 0; }
+    catch (e) { if (++bad > 20 || /over; read/.test(e.message)) return; await new Promise(ok => setTimeout(ok, 3000)); }  // (no connection: again)
+  }
   if (!r.fit) return;
   const f = {id, ...r.fit};
   FITS.push(f); if (FITS.length > 20) FITS.shift();
   useFit(f);
   if (!ed || ed.id !== id) return;
-  const k = f.lines.length;
-  if (k) { reloadLyrics(); loadHistory(id); }
+  const k = f.lines.filter(x => !x.back).length;  // (back: not sure, so the spacing from before the last move again)
+  if (f.lines.length) { reloadLyrics(); loadHistory(id); }
+  if (k && r.unpublished_changes && $("#pub")) renderPublish(id, {...ed.j, unpublished_changes: true});
   const say = k ? `The words in ${k} moved line${k > 1 ? "s" : ""} now follow the singing`
     : f.error ? "The studio couldn't listen to the moved lines just now, so their words keep their old spacing"
     : f.unsure ? `The studio isn't sure where the words of ${f.unsure > 1 ? f.unsure + " moved lines" : "the moved line"} are sung, so they keep their old spacing`
@@ -1680,7 +1702,7 @@ function renderEditor() {
       ${ed.skipped.map((s, i) => `<button class="chip" data-sk="${i}" title="Not sung in this video according to the aligner">+ ${esc(s)}</button>`).join("")}</div>
     <div class="edwrap"><table class="edtab"><tbody>${ed.lines.map((l, i) => `
       <tr data-i="${i}" class="${ed.sel === i ? "sel" : ""}">
-        <td><button class="ib" data-act="play" title="Play from just before this line">▶</button>${l.weak ? `<span class="weakmark" data-act="okline" title="${esc((l.why ? "Check this line: " + l.why : "The studio is unsure about this line's timing") + (l.note ? " — " + l.note.by + ": " + l.note.text : ""))}. Click if it's fine as it is.">⚠</span>` : ""}</td>
+        <td><button class="ib" data-act="play" title="Play from just before this line">▶</button>${l.weak ? `<span class="weakmark" data-act="okline" title="${esc((l.why ? "Check this line: " + l.why : "The studio is unsure about this line's timing") + (l.note ? " — " + l.note.by + ": " + l.note.text : ""))}. Click if it's fine as it is.">⚠</span>` : ""}${l.timed ? `<span class="handmark" title="These words were timed by hand, so they stay as they are when the line moves. Click: let them follow the singing again.">✋</span>` : ""}</td>
         <td><input class="tm" data-act="time" value="${fmtT(l.words[0][0] + off)}" title="Line start (m:ss.cc)"></td>
         <td class="nowrap"><button class="ib" data-act="m" title="0.1 s earlier">−</button><button class="ib" data-act="p" title="0.1 s later">+</button><button class="ib" data-act="now" title="Start this line at the current playback time">⏱</button></td>
         <td class="nowrap">${l.unsure ? '<span class="unsure" title="Detect 2 singers wasn\'t sure about this line">?</span>' : ""}${ed.cast.length ? memberSelect(l) : `<select class="sg" data-act="singer" title="Who sings this line">${[["", "–"], [1, "1"], [2, "2"], [3, "Both"]].map(([v, t]) => `<option value="${v}" ${(l.singer || "") == v ? "selected" : ""}>${t}</option>`).join("")}</select>`}</td>
@@ -1735,8 +1757,9 @@ function renderEditor() {
     const was = JSON.stringify(l.words); $("#fitbtn").disabled = true; $("#fitbtn").textContent = "Listening…";
     try {
       const r = await api(`/api/jobs/${id}/fit`, {method: "POST", body: JSON.stringify({words: l.words})});
+      while (waveDrag) await new Promise(ok => setTimeout(ok, 150));
       if (!ed || ed.id !== id || !ed.lines.includes(l) || JSON.stringify(l.words) !== was) return;  // changed meanwhile
-      if (r.words) { l.words = r.words; l.timed = false; fitSyl(l); ed.changed(); toast("Words moved to where they're sung: play the line, then Save"); }
+      if (r.words) { l.words = r.words; l.timed = false; fitSyl(l); ed.dirty = true; if ($("#edsave")) $("#edsave").disabled = false; redrawWhenIdle(); toast("Words moved to where they're sung: play the line, then Save"); }
       else toast(r.sure && r.most < 0.15 ? "The words already sit on the singing" : "Not sure where these words are sung, so nothing changed");
     } catch (e) { toast(e.message); }
     finally { const b = $("#fitbtn"); if (b) { b.disabled = false; b.textContent = "Fit words"; } }
@@ -1781,6 +1804,8 @@ function renderEditor() {
     const br = e.target.closest(".brush");
     if (br) { ed.brush = whoCycle()[+br.dataset.b]; return renderEditor(); }
     if (e.target.closest(".wchip[data-j]")) return;  // painting happens on pointerdown/over (below)
+    const hm = e.target.closest(".handmark");  // its words may follow the singing again
+    if (hm) { ed.lines[+hm.closest("tr").dataset.i].timed = false; toast("These words follow the singing again when the line moves, or with Fit words"); return changed(); }
     const okm = e.target.closest(".weakmark");  // "this line is fine": clear its mark
     if (okm) { const lk = ed.lines[+okm.closest("tr").dataset.i]; lk.weak = false; lk.ok = true; return changed(); }
     const b = e.target.closest("button"); if (!b) return;
@@ -1811,6 +1836,7 @@ function renderEditor() {
     }
     if (b.dataset.act === "m") moveLine(i, -0.1);
     if (b.dataset.act === "p") moveLine(i, 0.1);
+    if (b.dataset.act === "now" && v.readyState < 1) return toast("The video is still loading");
     if (b.dataset.act === "now") moveLine(i, (v.currentTime - curOff()) - l.words[0][0]);
     if (b.dataset.act === "del") ed.lines.splice(i, 1);
     changed();
@@ -1959,13 +1985,13 @@ function renderEditor() {
     if (ed.dirty && !confirm("You have unsaved changes; Undo drops them. Go on?")) return;
     try {
       await api(`/api/jobs/${ed.id}/lines/undo`, {method: "POST", body: JSON.stringify({id: e.id})});
-      toast(`Undone: ${e.what || "the last edit"} (${e.by})`); reloadLyrics(); await initEditor(ed.id, ed.j);
+      FITS.length = 0; toast(`Undone: ${e.what || "the last edit"} (${e.by})`); reloadLyrics(); await initEditor(ed.id, ed.j);
       if (ed.j.published) renderPublish(ed.id, {...ed.j, unpublished_changes: true});
     } catch (err) { toast(err.message); loadHistory(ed.id); }
   };
   if ($("#edreset")) $("#edreset").onclick = async () => {
     if (!confirm("Undo every lyric edit and go back to the automatic timing?")) return;
-    try { await api(`/api/jobs/${ed.id}/lines/reset`, {method: "POST"}); reloadLyrics(); await initEditor(ed.id, ed.j); if (ed.j.published) renderPublish(ed.id, {...ed.j, unpublished_changes: true}); }
+    try { await api(`/api/jobs/${ed.id}/lines/reset`, {method: "POST"}); FITS.length = 0; reloadLyrics(); await initEditor(ed.id, ed.j); if (ed.j.published) renderPublish(ed.id, {...ed.j, unpublished_changes: true}); }
     catch (e) { toast(e.message); }
   };
 }

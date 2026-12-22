@@ -254,7 +254,8 @@ def snapshot(job_dir, actor, what, lines=None, cast=None, offset=None):
     edit and what it was. Returns the entry's id."""
     d = _hdir(job_dir)
     os.makedirs(d, exist_ok=True)
-    eid = time.strftime("%Y%m%d-%H%M%S") + f"-{int(time.time() * 1e6) % 1_000_000:06d}-{secrets.token_hex(2)}"
+    now = time.time()   # (one reading: the ids sort by time, and Undo takes the last)
+    eid = time.strftime("%Y%m%d-%H%M%S", time.localtime(now)) + f"-{int(now % 1 * 1e6):06d}-{secrets.token_hex(2)}"
     e = dict(stamp(actor, what), id=eid)
     if lines is not None:
         e["lines"], e["cast"] = lines, cast or []
