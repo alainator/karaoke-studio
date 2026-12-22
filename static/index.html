@@ -190,7 +190,7 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
 .rvopts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .rvopts.say { flex-direction: column; }
 .rvsay { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; }
-.rvsay .when { flex: 0 0 100px; margin: 0; } .rvsay b { color: var(--accent); }
+.rvsay .when { flex: 0 0 100px; margin: 0; } .rvsay b { color: var(--accent); } .rvsay span { min-width: 0; overflow-wrap: anywhere; }
 .rvopts .when { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 4px; }
 .req .acts input[type=text] { flex: 1 1 160px; min-width: 0; }
 .req .t { overflow-wrap: anywhere; }
@@ -2664,13 +2664,21 @@ const RV_WORDS = {change: ["Keep the words as they are", "The suggested words ar
   drop: ["It is sung: keep the line", "Not sung: take it out", "Something else is sung here"], new: ["Nothing is missing here", "Yes, add this line", "Something else is sung here"]};
 const RV_VERDICT = it => it.kind === "words" ? {a: RV_WORDS[it.mode][0], b: RV_WORDS[it.mode][1], neither: RV_WORDS[it.mode][2]} : ({a: `${rvLabel(it, "a")} is right`, b: `${rvLabel(it, "b")} is right`, same: "No real difference", neither: "Both wrong"});
 const rvLabel = (it, k) => (it.options.find(o => o.key === k) || {}).label || k.toUpperCase();
+// the words of a (by place) that b doesn't have, both read in order: a word that is sung once more counts too
+function rvOdd(a, b) {
+  const t = Array.from({length: a.length + 1}, () => Array(b.length + 1).fill(0)), out = new Set();
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  for (let i = 0, j = 0; i < a.length;) { if (j < b.length && a[i] === b[j]) { i++; j++; } else if (j < b.length && t[i][j + 1] >= t[i + 1][j]) j++; else out.add(i++); }
+  return out;
+}
 function rvCard(it) {
   const song = `<a class="lnk" href="#jobs/${esc(it.job)}">${esc(it.artist || "")} – ${esc(it.title || it.job)}${it.line ? ` · line ${it.line}` : ""} →</a>`;
   const who = it.kind === "bench" ? `benchmark line, shown blind${it.what && RV.state !== "open" ? " (" + esc(it.what) + ")" : ""}` : `${RV_KIND[it.kind]} <b>${esc(it.by.name)}</b>${it.what ? " · " + esc(it.what) : ""}`;
-  const asks = it.kind === "words", said = o => o.words.map(w => w[2]), other = o => new Set(said(it.options.find(x => x !== o)).map(w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")));
-  const text = o => { const has = other(o); return said(o).map(w => it.mode !== "change" || has.has(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")) ? esc(w) : `<b>${esc(w)}</b>`).join(" "); };
-  const opts = asks ? it.options.map(o => `<div class="rvsay"><span class="when">${o.key === "a" ? "On screen now" : "Suggested"}</span>${o.words.length
-    ? `<button class="ghost sm" data-rvplay="${esc(it.id)}:${o.key}">▶ ${fmtT(o.words[0][0] + it.offset)}</button><span>${text(o)}</span>${it.more && o.key === "b" ? `<span class="hint">and ${it.more.length} more times, the last at ${fmtT(it.more[it.more.length - 1][0][0] + it.offset)}</span>` : ""}` : `<span class="hint">${o.key === "a" ? "nothing" : "no words: nothing is sung here"}</span>`}</div>`).join("") : it.options.map(o => `<button class="ghost sm" data-rvplay="${esc(it.id)}:${o.key}">▶ ${esc(o.label)}</button>${it.blind && RV.state === "open" ? "" : `<span class="when">starts ${fmtT(o.words[0][0] + it.offset)}</span>`}`).join("");
+  const asks = it.kind === "words", said = o => o.words.map(w => w[2]);
+  const text = o => { const w = said(o), k = l => l.map(x => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")), odd = it.mode === "change" ? rvOdd(k(w), k(said(it.options.find(x => x !== o)))) : new Set();
+    return w.map((x, i) => odd.has(i) ? `<b>${esc(x)}</b>` : esc(x)).join(" "); };
+  const opts = asks ? it.options.map(o => `<div class="rvsay"><span class="when">${o.key === "b" ? "Suggested" : it.state === "open" ? "On screen now" : "Was on screen"}</span>${o.words.length
+    ? `<button class="ghost sm" data-rvplay="${esc(it.id)}:${o.key}">▶ ${fmtT(o.words[0][0] + it.offset)}</button><span>${text(o)}</span>${it.more && o.key === "b" ? `<span class="hint">and ${it.more.length} more time${it.more.length > 1 ? "s" : ""}, the last at ${fmtT(it.more[it.more.length - 1][0][0] + it.offset)}</span>` : ""}` : `<span class="hint">${o.key === "a" ? "nothing" : "no words: nothing is sung here"}</span>`}</div>`).join("") : it.options.map(o => `<button class="ghost sm" data-rvplay="${esc(it.id)}:${o.key}">▶ ${esc(o.label)}</button>${it.blind && RV.state === "open" ? "" : `<span class="when">starts ${fmtT(o.words[0][0] + it.offset)}</span>`}`).join("");
   let foot;
   if (it.state === "open") {
     const V = RV_VERDICT(it);

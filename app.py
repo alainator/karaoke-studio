@@ -1373,7 +1373,7 @@ def fit_saved(jid, eid, todo, actor, what):
         if job["status"] == "done" and _sound_id(jid, job) == at:
             lines, cast = load_lines(wp), load_cast(wp)
             for x in got:
-                l = next((l for l in lines if wordfit.same(l["words"], x["was"]) and not l.get("timed") and not any(l is y for y, _ in put)), None)
+                l = next((l for l in lines if wordfit.same(l["words"], x["was"]) and not l.get("timed") and not l.get("backing") and not any(l is y for y, _ in put)), None)
                 if l is not None:
                     put.append((l, x))
         if put:
@@ -1741,19 +1741,23 @@ async def ask_review(req: Request):
         raise HTTPException(400, "finish making it first")
     dur = (job.get("result") or {}).get("duration") or 3600
     for k in ("line", "like"):
-        if isinstance(b.get(k), int) and not 1 <= b[k] <= len(lines):
-            raise HTTPException(400, f"line 1-{len(lines)}")
+        if b.get(k) is not None and not (isinstance(b[k], int) and 1 <= b[k] <= len(lines)) and (isinstance(b[k], int) or b.get("kind") == "words"):
+            raise HTTPException(400, f"{k}: a line number, 1-{len(lines)}")
     if b.get("kind") == "words":
         try:
-            alt, *more = [[[float(w[0]), float(w[1]), " ".join(str(w[2]).split())] for w in ws or []] for ws in [b.get("words"), *(b.get("more") or [])]]
+            alt, *more = [[[float(w[0]), float(w[1]), " ".join(str(w[2]).replace("|", "").split())] for w in ws or []] for ws in [b.get("words"), *(b.get("more") or [])]]
         except (TypeError, ValueError, IndexError):
             raise HTTPException(400, "words: [[start, end, text]...]")
-        if any(not (0 <= w[0] <= w[1] <= dur + 60) or not w[2] for ws in [alt, *more] for w in ws) or not all(more):
-            raise HTTPException(400, "the words are outside the song, or empty")
+        if any(not (0 <= w[0] <= w[1] <= dur + 60) or not w[2] for ws in [alt, *more] for w in ws) or not all(more) \
+                or any(len(ws) > 60 or any(p[0] > q[0] for p, q in zip(ws, ws[1:])) for ws in [alt, *more]):
+            raise HTTPException(400, "the words are outside the song, empty, not in order or more than 60")
+        at = sorted(ws[0][0] for ws in [alt, *more] if ws)
+        if any([w[2] for w in ws] != [w[2] for w in alt] for ws in more) or any(q - p <= 0.4 for p, q in zip(at, at[1:])):
+            raise HTTPException(400, "more: the same words, each place once")     # (the card only shows how many there are)
         try:
             it = reviews.ask_words(jid, lines[b["line"] - 1] if isinstance(b.get("line"), int) else None, alt, actor, b.get("question"),
-                                   str(b.get("what") or "")[:160] or None, like=lines[b["like"] - 1] if isinstance(b.get("like"), int) else {"backing": True} if b.get("backing") else None,
-                                   rough=bool(b.get("rough")), more=more)
+                                   str(b.get("what") or "")[:160] or None, like=dict(lines[b["like"] - 1] if b.get("like") else {}, **({"backing": True} if b.get("backing") else {})),
+                                   rough=bool(b.get("rough")), more=more, lines=lines)
         except ValueError as e:
             raise HTTPException(400, str(e))
         return {"id": it["id"], "open": reviews.open_count()}
@@ -1822,13 +1826,14 @@ async def answer_review(rid: str, req: Request):
             old, cast = load_lines(wp), load_cast(wp)
             lines = json.loads(json.dumps(old))
             try:
-                applied, before = reviews.set_words(x, v, lines)
+                applied, before = reviews.set_words(x, v if b.get("apply", True) else "a", lines)
             except LookupError as e:
                 raise HTTPException(409, str(e))
             if applied:
                 eid = _write_lines(x["job"], job, old, cast, lines, cast, actor, f"review: {applied}")
                 if v == "b" and x.get("rough") and x["mode"] != "drop":
-                    fit_start(x["job"], eid, [([list(w) for w in reviews.opt(x, "b")["words"]], None)], actor, f"review: {applied}")
+                    put = [reviews.places(x)[k] for k in before["new"]] if x["mode"] == "new" else [reviews.opt(x, "b")["words"]]
+                    fit_start(x["job"], eid, [([list(w) for w in ws], None) for ws in put], actor, f"review: {applied}")
     elif b.get("apply", True) and (v == "neither" or (v in ("a", "b") and v != x["live"])):
         with lock:
             job = load(x["job"])
@@ -2029,6 +2034,7 @@ async def trim_song(jid: str, req: Request):
             videoswap.put_official_back(jd)  # trimtools keeps (and cuts from) whatever out.mp4 is: it must be the official one
             try:
                 length = trimtools.apply_trim(jd, start, end, old_start=old_start, offset=job.get("offset", 0.0))
+                reviews.shift(jid, old_start - start)
             finally:
                 if custom:  # custom videos follow the cut: made again from their places in the original video
                     keys = videoswap.official_changed(jd)

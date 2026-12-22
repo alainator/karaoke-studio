@@ -629,6 +629,23 @@ class HandTimed(Song):
         self.assertEqual(self.ks("ask", self.jid, 1, "--words", "never going to tell")[1], 0)
         self.assertIn("never going to tell", self.ks("reviews")[0])
 
+    def test_an_agent_doubts_the_words_of_a_hand_timed_line(self):
+        ls = self.lines()
+        ls[0].update(words=[[20.0, 20.2, "never"], [20.8, 20.9, "gonna"], [21.0, 21.2, "tell"], [21.3, 22.0, "you"]], timed=True)
+        api("POST", f"/api/jobs/{self.jid}/lines", {"lines": ls}, headers=ME)
+        for words, at, timed in (("ne|ver gonna tell them", [20.0, 20.8, 21.0, 21.3], True), ("never gonna tell", [20.0, 20.4, 20.64], False)):
+            out, code = self.ks("ask", self.jid, 1, "--words", words)        # as many words: their times stay; others: a guess, then the singing
+            self.assertEqual(code, 0, out)
+            it, = [x for x in api("GET", "/api/reviews")[2]["items"] if x["job"] == self.jid]
+            api("POST", f"/api/reviews/{it['id']}/answer", {"verdict": "b"}, headers=ME)
+            A.fit_ready(self.jid)
+            l = self.lines()[0]
+            self.near(l["words"], at)
+            self.assertEqual((F.text_of(l), bool(l.get("timed"))), (words.replace("|", ""), timed))
+            api("POST", f"/api/reviews/{it['id']}/undo", {}, headers=ME)
+            self.assertEqual((self.lines()[0]["words"], self.lines()[0]["timed"]), (ls[0]["words"], True))
+            api("POST", f"/api/reviews/{it['id']}/answer", {"verdict": "a"}, headers=ME)
+
     def test_a_remake_gives_a_hand_timed_line_new_words(self):
         """... which nobody has timed by hand: they follow the singing when the line moves."""
         d = A.job_path(self.jid)

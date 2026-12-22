@@ -21,14 +21,16 @@ undone, remade), the item closes as "changed since" instead of asking about a li
 Stored in <KARAOKE_DATA>/reviews.json; only people answer (the answer route is admin-only, and ks or an agent key is
 refused in the handler too).
 """
-import difflib, hashlib, json, os, secrets, threading, time
+import difflib, hashlib, json, os, re, secrets, threading, time
 
 import config as C
+import syllables
 
 MOVED = 0.25          # seconds: a start or end moved more than this is worth a person's ear (agent-bench.py MOVED)
 SAME = 0.02           # seconds: word times this close are the same timing
 VERDICTS = ("a", "b", "same", "neither")
 KINDS = ("edit", "ask", "bench", "words")
+MARKS = ("weak", "ok", "why")
 PATH = os.path.join(C.DATA, "reviews.json")
 _lock = threading.RLock()
 _open = [None]        # cached count of open items (for /api/status, polled every 30 s)
@@ -135,14 +137,28 @@ def follow(job, changes):
         for x in d["items"]:
             if x["job"] != job or not (x["state"] == "open" or x["kind"] == "words" and x["state"] == "answered"):   # (Undo needs it)
                 continue
-            o = opt(x, x["live"])
-            now = next((b for a, b in changes if same_timing(a, o["words"])), None)
-            if now:
-                o["words"] = [[round(float(p), 3), round(float(q), 3), str(t)] for p, q, t in now]
-                n += 1
+            for ws in [opt(x, x["live"])["words"]] + (x.get("more") or []):
+                now = next((b for a, b in changes if same_timing(a, ws)), None)
+                if now:
+                    ws[:] = [[round(float(p), 3), round(float(q), 3), str(t)] for p, q, t in now]
+                    n += 1
         if n:
             _save(d)
     return n
+
+
+def shift(job, d):
+    """The song was cut (a trim): its lines moved by d seconds, and the word cards, with what Undo puts back, move along."""
+    with _lock:
+        data = _load()
+        for x in data["items"]:
+            if x["job"] == job and x["kind"] == "words" and x["state"] in ("open", "answered"):
+                old = (x.get("answer") or {}).get("before") or {}
+                for ws in [o["words"] for o in x["options"]] + (x.get("more") or []) + [(old.get("line") or old).get("words") or []]:
+                    ws[:] = [[round(max(0.0, p + d), 3), round(max(0.0, q + d), 3), t] for p, q, t in ws]
+                if x["state"] == "open" and x["mode"] == "new" and not opt(x, "b")["words"][-1][1]:
+                    x.update(state="closed", closed="that part was cut off", closed_at=round(time.time(), 3))
+        _save(data)
 
 
 def _option(key, role, words, label):
@@ -191,12 +207,29 @@ def locate(x, lines):
     return i if i is not None and same_timing(_words(lines[i]), live) else None
 
 
+def there(lines, words):
+    """How many lines with these words (capitals and commas don't matter) are at this place: they start within 0.4 s of it, or
+    half of the shorter one overlaps."""
+    key = lambda ws: re.sub(r"[\W_]+", "", _said(ws).casefold())
+    at = lambda p, q: abs(p[0][0] - q[0][0]) <= 0.4 or min(p[-1][1], q[-1][1]) - max(p[0][0], q[0][0]) >= 0.5 * min(p[-1][1] - p[0][0], q[-1][1] - q[0][0])
+    return sum(1 for l in lines if l.get("words") and at(l["words"], words) and key(l["words"]) == key(words))
+
+
+def places(x):
+    """Where a missing line goes: the suggestion, then its other places ("more")."""
+    return [opt(x, "b")["words"]] + (x.get("more") or [])
+
+
+def missing(x, lines):
+    """The places (numbers in places()) where the line still isn't: somebody may have put it in meanwhile."""
+    return [k for k, ws in enumerate(places(x)) if not there(lines, ws)]
+
+
 def outdated(x, lines):
     """Why an open item can't be answered any more, or None."""
     if opt(x, x["live"])["words"]:
         return None if locate(x, lines) is not None else "the line changed since"
-    b = opt(x, "b")["words"]      # a missing line: somebody put it in meanwhile?
-    return "the line is there now" if b and find_line(lines, _said(b), b[0][0], near=1.5, backing=True) is not None else None
+    return None if missing(x, lines) else "the line is there now"
 
 
 # ---- making items ----
@@ -257,7 +290,7 @@ def add(job, line, other_words, actor, kind="ask", question=None, blind=False, w
         raise ValueError("that is the line's timing now")
     with _lock:
         d = _load()
-        dup = next((x for x in d["items"] if x["job"] == job and x["state"] == "open" and x["text"] == text_of(line)
+        dup = next((x for x in d["items"] if x["job"] == job and x["state"] == "open" and x["kind"] != "words" and x["text"] == text_of(line)
                     and any(same_timing(o["words"], other_words) for o in x["options"])), None)
         if dup:
             return dup
@@ -267,7 +300,7 @@ def add(job, line, other_words, actor, kind="ask", question=None, blind=False, w
         return it
 
 
-def ask_words(job, line, words, actor, question=None, what=None, like=None, rough=False, more=None):
+def ask_words(job, line, words, actor, question=None, what=None, like=None, rough=False, more=None, lines=()):
     """Which words are sung? line: the line now (None: one is missing), words: the suggestion [[start, end, text]...]
     ([]: nothing is sung there). like: the line a missing one is a copy of (its script, singer and colors go along).
     rough: the word times are a guess; the words are fitted to the singing once a person took them.
@@ -291,6 +324,8 @@ def ask_words(job, line, words, actor, question=None, what=None, like=None, roug
             it["rough"] = True
         if more and mode == "new":
             it["more"] = [[[round(float(a), 3), round(float(b), 3), str(t)] for a, b, t in ws] for ws in more]
+        if mode == "new" and not missing(it, lines):
+            raise ValueError("a line with these words is there already")
         if like:
             it["like"] = {k: like[k] for k in ("orig", "singer", "members", "wwho", "backing") if like.get(k)}
         d["items"].append(it)
@@ -303,53 +338,54 @@ def set_words(x, verdict, lines):
     i, b = locate(x, lines), opt(x, "b")["words"]
     if x["mode"] != "new" and i is None:
         raise LookupError("the line changed since; open the song to look at it")
-    if verdict == "neither":
-        if x["mode"] == "new":
-            return None, None
-        before = {"line": json.loads(json.dumps(lines[i]))}
+    if verdict == "neither" and x["mode"] != "new":
+        before = {k: lines[i].get(k) for k in MARKS}
         lines[i].update(weak=True, ok=False, why="a person heard other words (Review)")
         return "marked ⚠", before
     if verdict != "b":
         return None, None
-    if x["mode"] == "new":
-        if outdated(x, lines):
+    if x["mode"] == "new":        # (only where it's still missing)
+        put = missing(x, lines)
+        if not put:
             raise LookupError("a line with these words is there now; open the song to look at it")
-        every = [b] + (x.get("more") or [])
-        lines += [dict(json.loads(json.dumps(x.get("like") or {})), words=[list(w) for w in ws], syl=None) for ws in every]
-        done, before = "the line is in the song" if len(every) == 1 else f"{len(every)} lines are in the song", {"new": True}
-    else:
-        before = {"line": json.loads(json.dumps(lines[i]))}
-        if x["mode"] == "drop":
-            lines.pop(i)
-            done = "the line is out"
-        else:
-            lines[i].update(words=[list(w) for w in b], syl=None, weak=False, why=None)
-            done = "the words are changed"
+        lines += [dict(json.loads(json.dumps(x.get("like") or {})), words=[list(w) for w in places(x)[k]], syl=None) for k in put]
+        done, before = "the line is in the song" if len(put) == 1 else f"{len(put)} lines are in the song", {"new": put}
+    elif x["mode"] == "drop":
+        old = lines.pop(i)
+        done, before = "the line is out", {"line": old, "twins": there(lines, old["words"])}
+    else:                         # what this changes, and only that, is what Undo puts back
+        l, now = lines[i], opt(x, "a")["words"]
+        many = len(b) != len(now)     # (another number of words: per-word singers and pieces have no place any more)
+        before = json.loads(json.dumps({k: l.get(k) for k in ("words", "syl", "timed") + MARKS + (("wwho",) if many else ())}))
+        l.update(words=[list(w) for w in b], syl=None if many or not l.get("syl") else [p and syllables.fit(w, p) for w, p in zip(b, l["syl"])],
+                 weak=False, why=None, timed=bool(l.get("timed")) and same_timing(now, [w[:2] + n[2:] for w, n in zip(b, now)]))   # (other times: nobody timed those by hand)
+        done = "the words are changed"
     lines.sort(key=lambda l: l["words"][0][0])
     return done, before
 
 
 def unset_words(x, lines):
-    """Take such an answer back (lines changed in place)."""
-    i, before = locate(x, lines), x["answer"]["before"]
-    gone = LookupError("the line changed since; open the song to look at it")
-    if before.get("new"):
-        if i is None:
-            raise gone
-        lines.pop(i)
-        for ws in x.get("more") or []:
-            i = find_line(lines, _said(ws), ws[0][0], near=0.05, backing=True)
+    """Take such an answer back (lines changed in place): what a person changed in the line since stays."""
+    before, gone = x["answer"]["before"], LookupError("the line changed since; open the song to look at it")
+    if "new" in before:
+        n = len(lines)
+        for ws in [places(x)[k] for k in before["new"]]:
+            i = next((i for i, l in enumerate(lines) if same_timing(_words(l), ws)), None)
             if i is not None:
                 lines.pop(i)
-    elif x["mode"] == "drop" and x["answer"]["verdict"] == "b":
-        old = before["line"]
-        if find_line(lines, text_of(old), old["words"][0][0], near=1.5, backing=True) is not None:
+            elif there(lines, ws):       # nudged, or its words timed by hand (one that was deleted is fine)
+                raise gone
+        if len(lines) == n:
+            raise gone
+    elif "line" in before:
+        if there(lines, before["line"]["words"]) > before["twins"]:
             raise LookupError("a line with these words is there now; open the song to look at it")
-        lines.append(old)
+        lines.append(before["line"])
     else:
+        i = locate(x, lines)
         if i is None:
             raise gone
-        lines[i] = before["line"]
+        lines[i].update(before)
     lines.sort(key=lambda l: l["words"][0][0])
 
 
