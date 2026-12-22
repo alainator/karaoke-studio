@@ -1202,17 +1202,19 @@ def sound_ready(jid, wait=120.0):
         time.sleep(0.2)
 
 
-def ready_to_publish(jid, anyway=False):
-    """What the last edits still have running: words being put on the singing, the sound under the lines (seconds).
-    Then a look at the song: one nobody could sing (silence, or all its lines in a heap: videocheck.broken) is refused
-    with the reason, unless anyway is true (the page and ks ask)."""
+def ready_to_publish(jid):
+    """What the last edits still have running: words being put on the singing, the sound under the lines (seconds)."""
     fit_ready(jid)
     sound_ready(jid)
-    if not anyway and load(jid).get("status") == "done":
-        bad = unsingable(jid)
-        if bad:
-            raise HTTPException(409, bad + ". Nobody could sing it like this: make it again (another video, other lyrics) "
-                                     "or fix its lines first, or publish it anyway")
+
+
+def refuse_unsingable(jid):
+    """A song nobody could sing (silence, or all its lines in a heap: videocheck.broken) isn't published just like that:
+    409 with the reason, and the page (or ks) asks and sends "anyway"."""
+    bad = unsingable(jid) if load(jid).get("status") == "done" else ""
+    if bad:
+        raise HTTPException(409, bad + ". Nobody could sing it like this: make it again (another video, other lyrics) "
+                                 "or fix its lines first, or publish it anyway")
 
 
 def unsingable(jid):
@@ -2306,8 +2308,9 @@ async def publish_version(jid: str, key: str, req: Request):
     """Publish a version to the library as its own song, "Artist - Title (name)", with the song's lyrics (and its sound:
     "anyway" as in publishing the song)."""
     check_origin(req)
-    b = await req.json() if await req.body() else {}
-    await asyncio.to_thread(ready_to_publish, jid, bool(b.get("anyway")))
+    if not (await req.body() and (await req.json()).get("anyway")):
+        await asyncio.to_thread(refuse_unsingable, jid)
+    await asyncio.to_thread(ready_to_publish, jid)
     with lock:
         job = load(jid)
         if job["status"] != "done":
@@ -3959,7 +3962,9 @@ async def publish(jid: str, req: Request):
     reason otherwise)}."""
     check_origin(req)
     b = await req.json()
-    await asyncio.to_thread(ready_to_publish, jid, bool(b.get("anyway")))
+    if not b.get("anyway"):
+        await asyncio.to_thread(refuse_unsingable, jid)
+    await asyncio.to_thread(ready_to_publish, jid)
     return do_publish(jid, [str(x) for x in b.get("remove", [])], agents.actor_of(req))
 
 
