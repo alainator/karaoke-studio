@@ -36,7 +36,9 @@ additive only; Encore accepts 1 and 2 and ignores unknown fields):
   between songs, the files never change.
 - `"print"`, `"no"`, `"country"` on each song (added 2026-12-22), all optional; a player that doesn't know them ignores
   them; missing = null. `"no"`: the song's number (integer, 1 and up), the same on every player that syncs this library,
-  given once, never changed and never used again. `"country"`: where the singer is from (two capital letters, ISO 3166-1).
+  given once, never changed and never used again. `"country"`: where the singer is from (two capital letters, ISO 3166-1), as the
+  Studio found it or a person set it, for one song or for all songs of the singer; null while nobody knows. Every song has it, with pictures or
+  without; players choose a song's comic look by it.
   `"print"`: the record of the song's comic pictures (§1.2), or null for a song without any.
 - Lines of `<base>.words.json` may carry `"syl"` (optional, only when a word of that line is sung in syllable pieces):
   an array as long as `words`, each entry null or two or more `[start, end, "piece"]` in video time. The pieces' texts

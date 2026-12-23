@@ -13,7 +13,7 @@
   "response": {
     "status": 200,
     "headers": {
-      "ETag": "\"ee26d44faf231f0efd61eb36\""
+      "ETag": "\"65c90f8dd2923553a8ba94b1\""
     },
     "body": {
       "$file": "library/catalog.json"

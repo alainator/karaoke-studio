@@ -86,11 +86,11 @@ class CatalogAlbumTests(unittest.TestCase):
         open(os.path.join(job_dir, "cover.jpg"), "wb").write(JPEG)
         job = {"album_meta": {"status": "found", "album": "Meteora", "year": 2003, "genre": "Hard Rock"}}
         f = catalog.album_fields(job_dir, job, mv, "Linkin Park - Numb (Music Video)")
-        self.assertEqual(f, {"album": "Meteora", "year": 2003, "genre": "Hard Rock", "cover": "Linkin Park - Numb (Music Video).cover.jpg"})
+        self.assertEqual(f, {"album": "Meteora", "year": 2003, "genre": "Hard Rock", "cover": "Linkin Park - Numb (Music Video).cover.jpg", "country": None})
         self.assertEqual(open(os.path.join(mv, f["cover"]), "rb").read(), JPEG)
         job["album_meta"] = {"status": "cleared"}
         f = catalog.album_fields(job_dir, job, mv, "Linkin Park - Numb (Music Video)")
-        self.assertEqual(f, {"album": None, "year": None, "genre": None, "cover": None})
+        self.assertEqual(f, {"album": None, "year": None, "genre": None, "cover": None, "country": None})
         self.assertFalse(os.path.exists(os.path.join(mv, "Linkin Park - Numb (Music Video).cover.jpg")))
 
 

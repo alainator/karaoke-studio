@@ -111,23 +111,25 @@ def print_all(R):
     for i in want:
         if i not in R.by:
             print("no such song:", i)
-    lands = {}
+    lands, land = {}, {}      # singer -> country, song -> country
     for e in order:      # (countries first, one after the other: MusicBrainz wants one request a second)
         n = e.get("artist") or ""
-        if n not in lands:
+        land[e["id"]] = country.valid(e.get("country"))      # (the catalog's first: a person may have set it for this one song)
+        if not land[e["id"]] and n not in lands:
             asked = a.lookup and not a.dry and country.known(n)[1] is None
             lands[n] = country.country_of(n, a.lookup and not a.dry, e.get("lang"))
             if asked:
                 print(f"country: {n}: {lands[n] or 'not found'}", flush=True)
-        if a.force or not R.ready(e, lands[n]):
+        c = land[e["id"]] = land[e["id"]] or lands[n]
+        if a.force or not R.ready(e, c):
             todo.append(e)
-        elif (R.records[e["id"]].get("country") or None) != lands[n]:      # (the same style: only the record changes)
-            R.records[e["id"]] = dict(R.records[e["id"]], country=lands[n])
+        elif (R.records[e["id"]].get("country") or None) != c:      # (the same style: only the record changes)
+            R.records[e["id"]] = dict(R.records[e["id"]], country=c)
     todo = todo[:a.limit] if a.limit else todo
     print(f"library: {R.lib} ({len(R.catalog)} songs)\nout:     {R.out} ({len(R.records)} printed)\n{len(todo)} to print" + (" (dry run: nothing is written)" if a.dry else ""), flush=True)
     if a.dry:
         for e in todo:
-            print(f"  {R.numbers[e['id']]:4d} {R.S.style_of(song_of(e, lands[e.get('artist') or ''])):18s} {e['base']}")
+            print(f"  {R.numbers[e['id']]:4d} {R.S.style_of(song_of(e, land[e['id']])):18s} {e['base']}")
         return
     R.save()             # (every song's number stands from the start)
     line, done = queue.Queue(), [0]
@@ -176,7 +178,7 @@ def one_song(R):
         R.jobs.pop(a.song, None)
         print("removed" if prints.remove(R.out, a.song) else "it had none")
         return R.save()
-    c, old, hand = country.country_of(e.get("artist"), a.lookup, e.get("lang")), R.records.get(a.song) or {}, R.wish(a.song)
+    c, old, hand = country.valid(e.get("country")) or country.country_of(e.get("artist"), a.lookup, e.get("lang")), R.records.get(a.song) or {}, R.wish(a.song)
     if a.frame is not None:
         if a.frame != "next" and not (a.frame.isdigit() and int(a.frame) < 5):
             sys.exit("--frame next, or 0 to 4")

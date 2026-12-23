@@ -490,7 +490,7 @@ class Studio(unittest.TestCase):
         A.update_catalog()
         e = self.entry(jid)
         self.assertEqual(list(e), ["id", "artist", "title", "title_orig", "lang", "duration", "published", "folder", "base", "lyrics", "versions", "parts", "together",
-                                   "group", "words", "lines", "first", "pitch", "plays", "last_played", "vocals", "loudness", "album", "year", "genre", "cover"])
+                                   "group", "words", "lines", "first", "pitch", "plays", "last_played", "vocals", "loudness", "album", "year", "genre", "cover", "country"])
         self.assertFalse(os.path.exists(self.prints))
         self.assertFalse(os.path.exists(A.job_path(jid, P.JOB)))
         self.assertFalse([f for f in CAT.files_of(e) if "prints" in f])
@@ -503,6 +503,39 @@ class Studio(unittest.TestCase):
         P.write_index(self.prints, {jid: record(jid)}, {jid: 1})
         CAT.write_catalog(A.JOBS, A.LIB, A.MV_DIR, now=json.loads(cat)["generated"])
         self.assertEqual(open(os.path.join(A.LIB, CAT.CATALOG), "rb").read(), cat)
+
+    def test_the_singers_country_is_part_of_a_song(self):
+        """In the job, on the song page and in the catalog, with the pictures switched off as well; what a person set stays."""
+        a, b = self.song("First Tram", on=False), self.song("Last Tram", on=False)
+        url, album = f"/api/jobs/{a}/album", lambda j: jcall(A.app, "GET", f"/api/jobs/{j}")[2]["album_meta"]      # noqa: E731
+        A.update_catalog()
+        country.set_country("Nova Lane", None)
+        answers = [{"artists": [{"name": "Nova Lane", "score": 100, "country": "SE"}]}]
+        asked, old = [], (country.FETCH, A.albummeta.lookup)
+        country.FETCH = lambda u: asked.append(u) or (answers.pop(0) if answers else {"artists": []})
+        A.albummeta.lookup = lambda *x: {"album": "Trams", "year": 2020, "genre": "Pop", "source": "itunes", "ref": "1", "cover": None}
+        try:
+            A.album_lookup(a)                                                          # made: album and country are looked up together
+            self.assertEqual((album(a)["album"], album(a)["country"], album(a)["country_from"], len(asked)), ("Trams", "SE", "musicbrainz", 1))
+            A.album_lookup(b)                                                          # (once per singer)
+            self.assertEqual((album(b)["country"], len(asked)), ("SE", 1))
+            st, _, r = jcall(A.app, "POST", url, {"action": "country", "country": "jp", "all": False})
+            self.assertEqual((st, r["album_meta"]["country"], r["album_meta"]["country_from"]), (200, "JP", "song"))
+            self.assertEqual((self.entry(a)["country"], self.entry(b)["country"]), ("JP", "SE"))
+            jcall(A.app, "POST", f"/api/jobs/{b}/album", {"action": "country", "country": "NO"})      # all songs of this singer, but not the one set by itself
+            self.assertEqual((self.entry(a)["country"], self.entry(b)["country"], album(b)["country_from"]), ("JP", "NO", "hand"))
+            for again in ({"action": "lookup"}, {"action": "set", "album": "Other", "year": "2021"}, {"action": "clear"}):
+                for j in (a, b):
+                    self.assertEqual(jcall(A.app, "POST", f"/api/jobs/{j}/album", again)[0], 200)
+                self.assertEqual((self.entry(a)["country"], self.entry(b)["country"]), ("JP", "NO"), again)
+            self.assertEqual(jcall(A.app, "POST", url, {"action": "country", "country": "Sweden"})[0], 400)
+            jcall(A.app, "POST", url, {"action": "country", "country": None, "all": False})           # by itself again: what the singer has
+            self.assertEqual(self.entry(a)["country"], "NO")
+            jcall(A.app, "POST", f"/api/jobs/{b}/rename", {"artist": "Somebody New", "title": "Last Tram"})
+            self.assertIsNone(country.of_job(A.load(b))[0])
+        finally:
+            country.FETCH, A.albummeta.lookup = old
+            country.set_country("Nova Lane", None)
 
     def test_publishing_prints_it(self):
         country.set_country("Nova Lane", "SE")

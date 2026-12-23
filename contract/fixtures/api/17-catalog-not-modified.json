@@ -5,7 +5,7 @@
     "method": "GET",
     "path": "/api/encore/catalog",
     "headers": {
-      "If-None-Match": "\"ee26d44faf231f0efd61eb36\"",
+      "If-None-Match": "\"65c90f8dd2923553a8ba94b1\"",
       "Authorization": "Bearer <token from pairing>"
     },
     "body": null,
@@ -14,7 +14,7 @@
   "response": {
     "status": 304,
     "headers": {
-      "ETag": "\"ee26d44faf231f0efd61eb36\""
+      "ETag": "\"65c90f8dd2923553a8ba94b1\""
     },
     "body": null,
     "schema": null

@@ -33,7 +33,9 @@
    rises shot by shot until the line keeps to its share (outline.budget).
 
    Skin keeps the light it has in the video: the levels make a dark room bright, and with it every face white. So skin's colours go
-   round the levels, and its inks (tone.skin) are chosen by the video's own light.
+   round the levels, and its inks (tone.skin) are chosen by the video's own light. The looks that have only ink and paper can't mix
+   a brown: there skin that is dark in the video never becomes bare paper, it gets the look's dots or hatching, two steps of them
+   (shades(), TUNE.brown). In a black-and-white film nobody can tell skin from anything else, so there all of it keeps its tone.
 
    Why it stands still although a video never does: dots, hatching, paper and grain are fixed to the screen, never random per
    frame; every step (line, inks, dot sizes) is a slope, not a switch; the levels are measured on every frame but follow slowly and
@@ -65,6 +67,7 @@
     keep: 0.26, still: 0.004, moved: 90, other: 0.25, jump: 0.8, hint: 0.003,   // the steady step: share of the new picture where nothing moves; what counts as moving
     soften: [0.8, 0.62, 0.55],                             // the area a tap stands for (close by, ring, outer ring), as a share of its distance
     burst: 0.56, sat: 1.25,                                // where streaks begin; colours a little stronger (the levels don't do that here)
+    brown: [0.33, 0.45, 0.56, 0.66], tan: [0.36, 0.3, 0.07], grey: [7, 13], plate: 0.1,      // skin up to the first light of the video gets a look's darker tone, from the second to the third the lighter one, from the fourth on paper; a strong colour counts as darker (from this saturation on, how much, at most); a film whose colours differ by less is black and white, and there everything counts as darker by `plate`: grey film shows brown skin lighter than an eye sees it
     middle: 2.5, lift: -0.74, sink: 0.35                   // how much the middle of the picture counts for the light; the most it may be lifted and sunk
   };
 
@@ -87,10 +90,10 @@
   /* the light of a small picture (RGBA, some 32x18): its own 2-99 % range and the bend that brings its mean to `mid`.
      bend: t / (bend * (1 - t) + 1), a gamma without a power */
   function measure(px, mid, colour, weights, W, H) {
-    const h = new Uint32Array(256), n = px.length / 4, mw = new Float64Array(256); let all = 0; W = W || 32; H = H || 18; weights = weights || ORANGE;
+    const h = new Uint32Array(256), n = px.length / 4, mw = new Float64Array(256); let all = 0, hue = 0; W = W || 32; H = H || 18; weights = weights || ORANGE;
     for (let j = 0, i = 0; j < px.length; j += 4, i++) {
       const v = light(weights, px[j], px[j + 1], px[j + 2]) | 0, x = (i % W + 0.5) / W - 0.5, y = ((i / W | 0) + 0.5) / H - 0.5, w = 1 + TUNE.middle * Math.exp(-(x * x + y * y) / 0.09);   // (the middle of the picture counts more: faces are there)
-      h[v]++; mw[v] += w; all += w;
+      h[v]++; mw[v] += w; all += w; hue += Math.max(px[j], px[j + 1], px[j + 2]) - Math.min(px[j], px[j + 1], px[j + 2]);
     }
     let lo = 0, hi = 255, c = 0;
     while (lo < 254 && (c += h[lo]) < n * 0.02) lo++;
@@ -99,7 +102,7 @@
     if (hi - lo < span) { const m = (hi + lo) / 2; lo = Math.max(0, Math.min(m - span / 2, 255 - span)); hi = lo + span; }
     let sum = 0; for (let v = 0; v < 256; v++) sum += mw[v] * cl((v - lo) / (hi - lo), 0, 1);
     const mean = cl(sum / all, 0.04, 0.96), b = (mean / mid - 1) / (1 - mean);
-    return { lo: lo, hi: hi, bend: cl(b, TUNE.lift, weights === RED ? 0 : TUNE.sink) };   // (a bright wall behind somebody must not turn the face black: hardly ever darker, in the looks with heavy blacks never, but freely lighter)
+    return { lo: lo, hi: hi, bend: cl(b, TUNE.lift, weights === RED ? 0 : TUNE.sink), grey: cl((TUNE.grey[1] - hue / n) / (TUNE.grey[1] - TUNE.grey[0]), 0, 1) };   // (a bright wall behind somebody must not turn the face black: hardly ever darker, in the looks with heavy blacks never, but freely lighter)
   }
   /* the levels of a light (0-1) */
   const curve = function (v, lev) { const t = cl((v * 255 - lev.lo) / (lev.hi - lev.lo), 0, 1); return t / (lev.bend * (1 - t) + 1); };
@@ -132,7 +135,7 @@
     this.last = new Uint8ClampedArray(px);
     if (this.cut || !this.now) { m.pen = pen ? pen(m) : 1; this.now = m; return this.now; }
     const t = Math.min(dt || 0.04, 0.5), k = 1 - Math.exp(-t / 0.9), o = this.now;
-    this.now = { lo: o.lo + (m.lo - o.lo) * k, hi: o.hi + (m.hi - o.hi) * k, bend: o.bend + (m.bend - o.bend) * k };
+    this.now = { lo: o.lo + (m.lo - o.lo) * k, hi: o.hi + (m.hi - o.hi) * k, bend: o.bend + (m.bend - o.bend) * k, grey: o.grey + (m.grey - o.grey) * k };
     this.now.pen = pen ? o.pen + (pen(this.now) - o.pen) * (1 - Math.exp(-t / TUNE.tire)) : 1;
     return this.now;
   };
@@ -219,6 +222,23 @@
     };
     const skin = all ? null : skins(look, turn); if (!skin) return dyed;
     return function (r, g, b) { const q = skin(r, g, b); return !q ? dyed(r, g, b) : q[4] < 1 ? toward(dyed(r, g, b), q, q[4]) : q.slice(0, 4); };
+  }
+  /* The looks of ink and paper: the light (after the levels, 0-1) of their two tones between solid black and bare paper, the darker one and the
+     lighter one; null: a look that keeps skin's colour or its grey by itself. */
+  function shades(look) {
+    const t = look.tone, con = look.contrast || 1, un = function (v) { return (127.5 + (v - 127.5) / con) / 255; }, below = look.black.below || 0; let at = [];
+    if (t.mode === "bands") { let from = 0; t.bands.forEach(function (b) { if (b.fill !== "solid" && b.fill !== "paper" && !(b.coverage < 0.1)) at.push([from, b.to]); from = b.to; }); }
+    else if (t.mode === "spot") { t.sets[0].concat(t.sets[t.sets.length - 1]).forEach(function (b) { const q = [Math.max(b.from, below), b.to]; if (q[1] < 256 && !at.some(function (a) { return a[1] === q[1]; })) at.push(q); }); at.sort(function (a, b) { return a[1] - b[1]; }); at.forEach(function (a, i) { if (i) a[0] = Math.max(a[0], at[i - 1][1]); }); }
+    else if (t.mode === "cut" && t.cuts) { const d = t.cuts[1] - t.cuts[0]; at = [[t.cuts[0], t.cuts[0] + d * 0.7], [t.cuts[0] + d * 0.4, t.cuts[1]]]; }
+    else return null;
+    if (!at.length) return null; const mid = function (a) { return un((a[0] + a[1]) / 2); }, n = at.length, one = t.mode === "spot"; return [mid(at[one ? 0 : Math.max(0, n - 2)]), mid(at[one ? 0 : n - 1])];      // (spot inks: the lighter tone is often a blue)
+  }
+  /* the most light a point of the picture may get from the levels. c: its colour in the video (0-1), raw: its light there, tone: shades(), grey: how
+     black and white the film is. 1: whatever the levels say. (skinny() again, in numbers of 0-1) */
+  function skinPart(r, g, b) { const S = SKIN, sc = r - Math.min(g, b), gb = g - b, sr = r + 0.0784; return Math.min(sc - S.pale * r - S.grey / 255, Math.min(S.red + S.per * gb / (Math.max(sc, 0) + 0.004), S.strong) * sr - sc, gb - S.from * sc, S.to * sc - gb) * 255 / (2 * S.edge); }
+  function most(r, g, b, raw, tone, grey) {
+    const B = TUNE.brown, T = TUNE.tan, much = Math.max(cl(1 + skinPart(r, g, b), 0, 1), grey), v = raw - cl(((r - Math.min(g, b)) / (r + 0.0784) - T[0]) * T[1], -T[2], T[2]) - TUNE.plate * grey;
+    const a = tone[0] + (tone[1] - tone[0]) * cl((v - B[0]) / (B[1] - B[0]), 0, 1); return 1 + (a + (1 - a) * cl((v - B[2]) / (B[3] - B[2]), 0, 1) - 1) * much;
   }
   /* skin in a palette: one of a few inks by the video's own light (tone.skin: [[up to this light, ink]...]; the shader leaves skin's
      colours as they are), a strong colour counting as a little darker: under the same lamp brown skin has more of it than pink. A
@@ -405,6 +425,7 @@
     if (keys.length) defs.TILE = 1;
     if (lightOf(look) === RED) defs.RED = 1;
     if (skins(look, turn)) defs.SKIN = 1;
+    const tones = shades(look); if (tones) { defs.TONED = 1; uni.uTone = tones; }
     if (low) defs.LOW = 1;
     if (steady) defs.STEADY = 1;
     uni.uPaper = hex(paper.colors[turn % paper.colors.length]).map(function (v) { return v / 255; }); uni.uInk = hex(look.black.color).map(function (v) { return v / 255; });
@@ -456,6 +477,13 @@
       "  c *= 31.;",
       "  float s = min(floor(c.b), 30.); vec2 p = vec2((c.r + .5) / 1024. + s / 32., (c.g + .5) / 32.);",
       "  return mix(texture2D(uLut, p), texture2D(uLut, p + vec2(1. / 32., 0.)), c.b - s);", "}");
+    if (d.TONED) { const f = function (v) { return v.toFixed(4); }, B = TUNE.brown, T = TUNE.tan; put("uniform M vec2 uTone; uniform M float uGrey;",      // most()
+      "M float most(M vec3 c, M float raw) {",
+      "  M float sc = c.r - min(c.g, c.b), gb = c.g - c.b, sr = c.r + .0784;",
+      "  M float skin = clamp(1. + min(min(sc - " + f(SKIN.pale) + " * c.r - " + f(SKIN.grey / 255) + ", min(" + f(SKIN.red) + " + " + f(SKIN.per) + " * gb / (max(sc, 0.) + .004), " + f(SKIN.strong) + ") * sr - sc), min(gb + " + f(-SKIN.from) + " * sc, " + f(SKIN.to) + " * sc - gb)) * " + f(255 / (2 * SKIN.edge)) + ", 0., 1.);",
+      "  raw -= clamp((sc / sr - " + f(T[0]) + ") * " + f(T[1]) + ", " + f(-T[2]) + ", " + f(T[2]) + ") + " + f(TUNE.plate) + " * uGrey;",
+      "  M float a = mix(uTone.x, uTone.y, clamp((raw - " + f(B[0]) + ") * " + f(1 / (B[1] - B[0])) + ", 0., 1.));",
+      "  return mix(1., mix(a, 1., clamp((raw - " + f(B[2]) + ") * " + f(1 / (B[3] - B[2])) + ", 0., 1.)), max(skin, uGrey));", "}"); }
     put("void main() {", "  vec2 uv = vUv;");
     if (d.NOISE) put("  M vec4 noise = texture2D(uNoise, vPaper);");
     if (d.TILE) put("  M vec4 tile = texture2D(uTile, vTile);");
@@ -501,16 +529,17 @@
       if (d.WIDE) put("  M vec3 wide = (" + each(function (k) { return (far ? "b" : a) + k; }, " + ") + ") * " + (1 / n).toFixed(5) + "; area = wide + dot(area - wide, LUMA);");   // one coat, one ink: the colour from farther round than the light
     } else if (!d.PLAIN) { put("  M float calm = here + clamp(around - here, -" + TUNE.calm.toFixed(4) + ", " + TUNE.calm.toFixed(4) + ");"); light = "calm"; if (!d.LIGHT && !d.CUT) { put("  mid += calm - here;"); } }   // (small differences are noise: the ring's mean)
 
-    // 3. ink on paper
+    // 3. ink on paper (the ring's mean colour says what is skin)
+    if (d.TONED && (d.LIGHT || d.CUT)) put(area === "area" ? "  M vec3 tint = area;" : d.PLAIN ? "  M vec3 tint = mid;" : "  M vec3 tint = (" + each(function (k) { return (d.REG && d.FLAT ? "c" : "a") + k; }, " + ") + ") * " + (1 / n).toFixed(5) + ";");
     if (d.LIGHT) {
-      put("  M float l = curve(" + light + ") * .99609 + .00195;", "  M vec4 q = texture2D(uLut, vec2(l, .25));");
+      put("  M float l = " + (d.TONED ? "min(curve(" + light + "), most(tint, " + light + "))" : "curve(" + light + ")") + " * .99609 + .00195;", "  M vec4 q = texture2D(uLut, vec2(l, .25));");
       if (d.PATTERN) put("  M float ink = clamp(q.a * uSharp.x - tile.r * (uSharp.x - 1.), 0., 1.);");
       else put(d.PATTERNS ? "  M float ink = clamp(q.a * uSharp.x - tile.r * (uSharp.x - 1.), 0., 1.);" : "  M float ink = q.a;");      // (where black meets hatching the strokes swell into it: no grey smudge)
       if (d.PATTERNS) put("  M vec4 pat = clamp(texture2D(uLut, vec2(l, .75)) * uSharp - tile * (uSharp - 1.), 0., 1.); pat.xy = max(pat.xy, pat.zw); ink = max(ink, max(pat.x, pat.y));");
       if (d.RELIEF) put("  ink *= 1. - clamp((-dark - uRelief.x) * uRelief.y, 0., 1.);");
       put("  M vec3 col = mix(uPaper, q.rgb, ink);");
     } else if (d.CUT) {
-      put("  M float l = curve(" + light + ");", "  M float ink = clamp((uCut.x - l) * " + TUNE.solid.toFixed(1) + " + .5, 0., 1.);");
+      put("  M float l = " + (d.TONED ? "min(curve(" + light + "), most(tint, " + light + "))" : "curve(" + light + ")") + ";", "  M float ink = clamp((uCut.x - l) * " + TUNE.solid.toFixed(1) + " + .5, 0., 1.);");
       if (d.STROKES) put(d.LOW ? "  M vec3 g = vec3(A0.x - A0.w, A0.y - A1.x, A0.z - A1.y); M vec2 gr = vec2((g.x - g.z) * .866, (g.x + g.z) * .5 + g.y) * 1.3;"
         : "  M vec4 g = B0 - B1; M vec2 gr = vec2(g.x + (g.y - g.w) * .7071, g.z + (g.y + g.w) * .7071);",                // chisel strokes along the slope of the light, four ways, blended
         "  gr = vec2(gr.x * gr.x - gr.y * gr.y, 2. * gr.x * gr.y) + vec2(0., .004); M vec4 way = max(vec4(gr.x, gr.y, -gr.x, -gr.y), 0.); way /= max(max(way.x, way.y), max(way.z, way.w)); way *= way; way *= way; way *= way; way *= way;",
@@ -534,7 +563,7 @@
       put("  col = mix(col, uInk, solid);");
     } else {
       const at = function (t) { return t.replace(/AREA/g, area); }, f = function (v) { return v.toFixed(4); };
-      put(at("  M float al = dot(AREA, LUMA), k = curve(al) / max(al, .02), own = k;"));
+      put(at("  M float al = dot(AREA, LUMA), k = " + (d.TONED ? "min(curve(al), most(AREA, al))" : "curve(al)") + " / max(al, .02), own = k;"));
       if (d.SKIN) put(at("  M float sc = AREA.r - min(AREA.g, AREA.b), gb = AREA.g - AREA.b, sr = AREA.r + .0784;"),      // skin goes round the levels: all of it that skinny() gives a share of its inks
         at("  own = mix(k, 1., clamp(1.5 + min(min(sc - " + f(SKIN.pale) + " * AREA.r - " + f(SKIN.grey / 255) + ", min(" + f(SKIN.red) + " + " + f(SKIN.per) + " * gb / (max(sc, 0.) + .004), " + f(SKIN.strong) + ") * sr - sc), min(gb + " + f(-SKIN.from) + " * sc, " + f(SKIN.to) + " * sc - gb)) * " + f(255 / (2 * SKIN.edge)) + ", 0., 1.));"));
       put(at("  M vec4 q = table(clamp(AREA * own, 0., 1.));"));
@@ -681,7 +710,7 @@
           own.fresh = false;
         }
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, own.lut); if (own.tile) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, own.tile.t); } if (noise) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, noise); }
-        if (u.uLev) gl.uniform3f(u.uLev.at, lev.lo / 255, 255 / (lev.hi - lev.lo), lev.bend);
+        if (u.uLev) gl.uniform3f(u.uLev.at, lev.lo / 255, 255 / (lev.hi - lev.lo), lev.bend); if (u.uGrey) gl.uniform1f(u.uGrey.at, lev.grey || 0);
         if (p.line && u.uLine) { const l = set.uLine, f = lev.pen || 1; gl.uniform4f(u.uLine.at, l[0] * f, l[1] / f, l[2], l[3]); }
         if (steady) {
           const size = canvas.width + "x" + canvas.height, first = seen < 2 || wasSize !== size;
@@ -713,6 +742,6 @@
     return function () { on = false; };
   }
 
-  const api = { TUNE: TUNE, SKIN: SKIN, create: create, onFrame: onFrame, full: full, merge: merge, measure: measure, curve: curve, pen: pen, Levels: Levels, skins: skins, bars: bars, crop: crop, film: film, dotAt: dotAt, plain: plain, rule: rule, lut3: lut3, lut1: lut1, tile: tile, paperNoise: paperNoise, plan: plan, fragment: fragment, VERTEX: VERTEX };
+  const api = { TUNE: TUNE, SKIN: SKIN, create: create, onFrame: onFrame, full: full, merge: merge, measure: measure, curve: curve, pen: pen, Levels: Levels, skins: skins, shades: shades, most: most, bars: bars, crop: crop, film: film, dotAt: dotAt, plain: plain, rule: rule, lut3: lut3, lut1: lut1, tile: tile, paperNoise: paperNoise, plan: plan, fragment: fragment, VERTEX: VERTEX };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.ComicGL = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

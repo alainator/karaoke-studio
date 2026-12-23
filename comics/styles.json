@@ -1,5 +1,5 @@
 {
- "version": 3,
+ "version": 4,
  "date": "2026-12-22",
  "about": "Comic styles for Encore's comic-book screensaver. Read README.md (what it is, how to build it in) and STYLES.md (units, the meaning of every key) first. The looks are drawn by lab/comic-gl.js, stills and video alike; the numbers are made for its way of measuring light, an older engine draws them too light or too dark.",
  "units": {
@@ -46,7 +46,7 @@
   "chitrakatha",
   "graphicnovel"
  ],
- "by_hand": ["american-silver", "american-golden", "american-romance", "american-sunday", "american-flood", "fumetti-comix"],
+ "by_hand": ["american-silver", "american-golden", "american-romance", "american-sunday", "american-flood", "fumetti-comix", "graphicnovel-metal"],
  "aliases": {"manhua": "lianhuanhua"},
  "choose": {
   "rule": [
@@ -79,7 +79,7 @@
    "SV": [["historieta",1]],
    "PY": [["historieta",1]],
    "GQ": [["historieta",1]],
-   "BR": [["gibi",4], ["fumetti-terror",1]],
+   "BR": [["gibi",1]],
    "JM": [["american",1]],
    "TT": [["american",1]],
    "BB": [["american",1]],
@@ -95,7 +95,7 @@
    "AW": [["tekststrip",1]],
    "GB": [["tebeo-gb",4], ["fumetti-gb",1]],
    "IE": [["tebeo-gb",1]],
-   "FR": [["bd",1], ["bd",2,[1946,1974]], ["fotoromanzo",1,[1946,1974]], ["bd",1,[1975,1987]], ["graphicnovel-metal",1,[1975,1987]]],
+   "FR": [["bd",1], ["bd",2,[1946,1974]], ["fotoromanzo",1,[1946,1974]]],
    "BE": [["bd",2], ["tebeo-wal",1]],
    "LU": [["bd",1]],
    "MC": [["bd",1]],
@@ -130,7 +130,7 @@
    "LV": [["kuvasarja",1]],
    "NO": [["kuvasarja-no",1]],
    "DK": [["kuvasarja-da",1]],
-   "GL": [["kuvasarja-da",1]],
+   "GL": [["kuvasarja",1]],
    "LT": [["kuvasarja-lt",1]],
    "PL": [["zolty",4], ["kuvasarja-pl",1], ["kuvasarja-pl",1,[null,1956]]],
    "CZ": [["bd-cs",1]],
@@ -184,12 +184,12 @@
    "MN": [["kuvasarja-mn",1]],
    "PH": [["komiks",1]],
    "ID": [["cergam",4], ["cergam-wayang",1]],
-   "TL": [["cergam",1]],
+   "TL": [["graphicnovel",1]],
    "MY": [["majalah",1]],
    "BN": [["majalah",1]],
    "TH": [["lembaht",1]],
    "LA": [["bd",1]],
-   "VN": [["dongho",3], ["zolty-saigon",1], ["zolty-saigon",1,[null,1975]]],
+   "VN": [["dongho",1], ["zolty-saigon",1,[null,1975]]],
    "KH": [["cergam-km",1]],
    "MM": [["dongho-my",1]],
    "IN": [["chitrakatha-hero",3], ["chitrakatha",1], ["chitrakatha",1,[null,1977]]],
@@ -302,7 +302,128 @@
    "mai-IN": [["chitrakatha",1]],
    "bho-IN": [["chitrakatha",1]],
    "af-ZA": [["fotoromanzo-za",1]],
-   "tg-TJ": [["kuvasarja-ru",1]]
+   "tg-TJ": [["kuvasarja-ru",1]],
+   "vi-US": [["zolty-saigon",1]],
+   "vi-CA": [["zolty-saigon",1]],
+   "vi-AU": [["zolty-saigon",1]],
+   "vi-FR": [["zolty-saigon",1]],
+   "tl-US": [["komiks",1]],
+   "tl-CA": [["komiks",1]],
+   "tl-AU": [["komiks",1]],
+   "fil-US": [["komiks",1]],
+   "fil-CA": [["komiks",1]],
+   "fil-AU": [["komiks",1]],
+   "hy-US": [["kuvasarja-ru",1]],
+   "hy-FR": [["kuvasarja-ru",1]],
+   "hy-LB": [["kuvasarja-ru",1]],
+   "es-CA": [["historieta",1]],
+   "ko-US": [["webtoon",1]],
+   "ko-CA": [["webtoon",1]],
+   "ko-AU": [["webtoon",1]],
+   "ja-US": [
+    ["manga",5],
+    ["shojo",3],
+    ["fumetti-gekiga",1],
+    ["manga-yonkoma",1],
+    ["dostintas-akahon",1],
+    ["dostintas-akahon",1,[null,1955]],
+    ["fumetti-gekiga",2,[1956,1975]],
+    ["shojo",1,[1956,1975]],
+    ["manga",1,[1956,1975]]
+   ],
+   "ja-CA": [
+    ["manga",5],
+    ["shojo",3],
+    ["fumetti-gekiga",1],
+    ["manga-yonkoma",1],
+    ["dostintas-akahon",1],
+    ["dostintas-akahon",1,[null,1955]],
+    ["fumetti-gekiga",2,[1956,1975]],
+    ["shojo",1,[1956,1975]],
+    ["manga",1,[1956,1975]]
+   ],
+   "ja-GB": [
+    ["manga",5],
+    ["shojo",3],
+    ["fumetti-gekiga",1],
+    ["manga-yonkoma",1],
+    ["dostintas-akahon",1],
+    ["dostintas-akahon",1,[null,1955]],
+    ["fumetti-gekiga",2,[1956,1975]],
+    ["shojo",1,[1956,1975]],
+    ["manga",1,[1956,1975]]
+   ],
+   "ja-AU": [
+    ["manga",5],
+    ["shojo",3],
+    ["fumetti-gekiga",1],
+    ["manga-yonkoma",1],
+    ["dostintas-akahon",1],
+    ["dostintas-akahon",1,[null,1955]],
+    ["fumetti-gekiga",2,[1956,1975]],
+    ["shojo",1,[1956,1975]],
+    ["manga",1,[1956,1975]]
+   ],
+   "ja-TH": [
+    ["manga",5],
+    ["shojo",3],
+    ["fumetti-gekiga",1],
+    ["manga-yonkoma",1],
+    ["dostintas-akahon",1],
+    ["dostintas-akahon",1,[null,1955]],
+    ["fumetti-gekiga",2,[1956,1975]],
+    ["shojo",1,[1956,1975]],
+    ["manga",1,[1956,1975]]
+   ],
+   "yue-US": [["hongkong",1]],
+   "yue-CA": [["hongkong",1]],
+   "yue-GB": [["hongkong",1]],
+   "yue-AU": [["hongkong",1]],
+   "fa-US": [["qisas-ir",1]],
+   "fa-CA": [["qisas-ir",1]],
+   "fa-DE": [["qisas-ir",1]],
+   "fa-SE": [["qisas-ir",1]],
+   "fa-GB": [["qisas-ir",1]],
+   "hi-GB": [["chitrakatha-hero",3], ["chitrakatha",1], ["chitrakatha",1,[null,1977]]],
+   "hi-US": [["chitrakatha-hero",3], ["chitrakatha",1], ["chitrakatha",1,[null,1977]]],
+   "hi-CA": [["chitrakatha-hero",3], ["chitrakatha",1], ["chitrakatha",1,[null,1977]]],
+   "pa-GB": [["chitrakatha",1]],
+   "pa-CA": [["chitrakatha",1]],
+   "pa-US": [["chitrakatha",1]],
+   "ur-GB": [["majalah-pk",1]],
+   "ur-US": [["majalah-pk",1]],
+   "ta-CA": [["dostintas-ta",1]],
+   "ta-GB": [["dostintas-ta",1]],
+   "bn-GB": [["tebeo-bn",1]],
+   "ar-FR": [["majalah-dz",1]],
+   "kab-FR": [["majalah-dz",1]],
+   "tr-DE": [["zolty-tr",1]],
+   "tr-AT": [["zolty-tr",1]],
+   "tr-NL": [["zolty-tr",1]],
+   "el-US": [["american-gr",1]],
+   "el-AU": [["american-gr",1]],
+   "am-US": [["dongho-et",1]],
+   "km-US": [["cergam-km",1]],
+   "km-FR": [["cergam-km",1]],
+   "tt-RU": [["graphicnovel",1]],
+   "ba-RU": [["graphicnovel",1]],
+   "cv-RU": [["graphicnovel",1]],
+   "ce-RU": [["graphicnovel",1]],
+   "os-RU": [["graphicnovel",1]],
+   "av-RU": [["graphicnovel",1]],
+   "kv-RU": [["graphicnovel",1]],
+   "sah-RU": [["graphicnovel",1]],
+   "tyv-RU": [["graphicnovel",1]],
+   "clw-RU": [["graphicnovel",1]],
+   "tr-RU": [["graphicnovel",1]],
+   "ug-CN": [["graphicnovel",1]],
+   "ku-TR": [["graphicnovel",1]],
+   "ku-SY": [["graphicnovel",1]],
+   "ku-IQ": [["graphicnovel",1]],
+   "ku-IR": [["graphicnovel",1]],
+   "ckb-IQ": [["graphicnovel",1]],
+   "ckb-IR": [["graphicnovel",1]],
+   "se-NO": [["kuvasarja",1]]
   },
   "home": {
    "en": "US",
@@ -341,8 +462,8 @@
    "sl": "SI",
    "el": "GR",
    "tr": "TR",
-   "ku": "TR",
-   "ckb": "TR",
+   "ku": null,
+   "ckb": null,
    "sv": "SE",
    "fi": "FI",
    "se": "NO",
@@ -557,13 +678,14 @@
      "fonts": {"title": "Bricolage Grotesque", "line": "Bricolage Grotesque", "sfx": "Bricolage Grotesque"}
     },
     "sfx": {"words": [], "use": "none: the original page has none", "fill": "#DEB01A", "stroke": "#08040D", "tilt": 0, "size": 5, "chance": 0}
-   }
+   },
+   "short": "American comic book"
   },
   {
    "id": "historieta",
    "kind": "own",
    "variation_of": null,
-   "name": "Mexican pocket books in hot colour",
+   "name": "Latin American pocket book in hot colour",
    "name_local": "historieta; sensacionales, libritos",
    "era": "1978-2010s",
    "origin": ["MX"],
@@ -601,7 +723,18 @@
     },
     "text": {
      "title": {"place": "corner", "fill": "#D8502A", "color": "#FFF1DC", "border": 0, "shadow": "0.35vw 0.35vw 0 #1D0E08", "tilt": 1.5, "size": 1.6, "case": "upper"},
-     "line": {"place": "balloon", "shape": "round", "fill": "#E2D9C6", "color": "#1D0E08", "border": 0.16, "tail": "point", "size": 1.35, "rows": 3, "max": 1, "case": "upper"},
+     "line": {
+      "place": "balloon",
+      "shape": "round",
+      "fill": "#E2D9C6",
+      "color": "#1D0E08",
+      "border": 0.16,
+      "tail": "point",
+      "size": 1.35,
+      "rows": 3,
+      "max": 1,
+      "case": "upper"
+     },
      "fonts": {"title": "Bricolage Grotesque", "line": "Patrick Hand", "sfx": "Bangers"}
     },
     "sfx": {
@@ -616,7 +749,8 @@
      "size": 7.5,
      "chance": 0.4
     }
-   }
+   },
+   "short": "Latin American pocket book"
   },
   {
    "id": "sepia",
@@ -653,7 +787,18 @@
     },
     "text": {
      "title": {"place": "corner", "fill": "#E2DACA", "color": "#45261A", "border": 0.14, "tilt": 0, "size": 1.5, "case": "upper"},
-     "line": {"place": "balloon", "shape": "round", "fill": "#E2DDD2", "color": "#33190F", "border": 0.14, "tail": "curl", "size": 1.35, "rows": 3, "max": 2, "case": "upper"},
+     "line": {
+      "place": "balloon",
+      "shape": "round",
+      "fill": "#E2DDD2",
+      "color": "#33190F",
+      "border": 0.14,
+      "tail": "curl",
+      "size": 1.35,
+      "rows": 3,
+      "max": 2,
+      "case": "upper"
+     },
      "fonts": {"title": "Patrick Hand", "line": "Patrick Hand", "sfx": "Bangers"}
     },
     "sfx": {
@@ -668,7 +813,8 @@
      "size": 6,
      "chance": 0.2
     }
-   }
+   },
+   "short": "Mexican sepia pocket book"
   },
   {
    "id": "apaisado",
@@ -681,10 +827,7 @@
    "countries": ["AR", "UY"],
    "languages": [],
    "nearest": "fumetti",
-   "differs": [
-    "two flat grey washes instead of hatching",
-    "nine pictures in three strips that fill the screen to its edge, instead of five or six in a framed page"
-   ],
+   "differs": ["two flat grey washes instead of hatching", "nine pictures in three strips that fill the screen to its edge, instead of five or six in a framed page"],
    "evidence": {"level": "high", "weak": ["Uruguay: same page, no look of its own found"], "research": ["AA20", "AA23"]},
    "params": {
     "look": {
@@ -695,7 +838,7 @@
      "outline": {"pen": 3, "threshold": 8, "strength": 1},
      "tone": {
       "mode": "bands",
-      "bands": [{"to": 50, "fill": "solid"},{"to": 98, "fill": "flat", "color": "#7F7B75"},{"to": 150, "fill": "flat", "color": "#B1ABA0"},{"to": 256, "fill": "paper"}]
+      "bands": [{"to": 50, "fill": "solid"}, {"to": 98, "fill": "flat", "color": "#7F7B75"}, {"to": 150, "fill": "flat", "color": "#B1ABA0"}, {"to": 256, "fill": "paper"}]
      },
      "paper": {"colors": ["#D8D2C6"]}
     },
@@ -727,7 +870,8 @@
      "size": 5,
      "chance": 0.1
     }
-   }
+   },
+   "short": "Argentine adventure strip"
   },
   {
    "id": "dostintas",
@@ -740,10 +884,7 @@
    "countries": ["CU"],
    "languages": [],
    "nearest": "tebeo",
-   "differs": [
-    "two flat inks, another pair on every page, instead of one red",
-    "big colour areas on rough tan paper, seven pictures instead of ten or eleven small ones"
-   ],
+   "differs": ["two flat inks, another pair on every page, instead of one red", "big colour areas on rough tan paper, seven pictures instead of ten or eleven small ones"],
    "evidence": {"level": "medium", "weak": ["which inks (the source only says: whatever ink there was)", "panel count"], "research": ["AA28"]},
    "params": {
     "look": {
@@ -811,7 +952,8 @@
      "size": 6.5,
      "chance": 0.25
     }
-   }
+   },
+   "short": "Cuban two-ink page"
   },
   {
    "id": "gibi",
@@ -824,10 +966,7 @@
    "countries": ["BR"],
    "languages": ["pt"],
    "nearest": "qisas",
-   "differs": [
-    "a very thick outline and pure candy colours without tints or shades",
-    "bright red, yellow, green and sky blue between white gutters, read from the left"
-   ],
+   "differs": ["a very thick outline and pure candy colours without tints or shades", "bright red, yellow, green and sky blue between white gutters, read from the left"],
    "evidence": {"level": "high", "weak": ["video faces resist this look: expect a poster"], "research": ["AA26"]},
    "params": {
     "look": {
@@ -884,7 +1023,8 @@
      "size": 7,
      "chance": 0.4
     }
-   }
+   },
+   "short": "Brazilian gibi"
   },
   {
    "id": "tebeo",
@@ -949,7 +1089,8 @@
      "size": 5,
      "chance": 0.4
     }
-   }
+   },
+   "short": "Spanish humour weekly"
   },
   {
    "id": "bd",
@@ -1023,7 +1164,8 @@
      "size": 5.5,
      "chance": 0.2
     }
-   }
+   },
+   "short": "Franco-Belgian clear line"
   },
   {
    "id": "fumetti",
@@ -1069,7 +1211,18 @@
     },
     "text": {
      "title": {"place": "corner", "fill": "#E9E8E3", "color": "#101010", "border": 0.18, "tilt": 0, "size": 1.3, "case": "upper"},
-     "line": {"place": "balloon", "shape": "oval", "fill": "#E9E8E3", "color": "#101010", "border": 0.18, "tail": "point", "size": 1.25, "rows": 3, "max": 2, "case": "upper"},
+     "line": {
+      "place": "balloon",
+      "shape": "oval",
+      "fill": "#E9E8E3",
+      "color": "#101010",
+      "border": 0.18,
+      "tail": "point",
+      "size": 1.25,
+      "rows": 3,
+      "max": 2,
+      "case": "upper"
+     },
      "fonts": {"title": "Comic Neue", "line": "Comic Neue", "sfx": "Bangers"}
     },
     "sfx": {
@@ -1084,7 +1237,8 @@
      "size": 5.5,
      "chance": 0.15
     }
-   }
+   },
+   "short": "Italian adventure album"
   },
   {
    "id": "fotoromanzo",
@@ -1136,13 +1290,14 @@
      "size": 4,
      "chance": 0.05
     }
-   }
+   },
+   "short": "Photo romance"
   },
   {
    "id": "bildgeschichte",
    "kind": "own",
    "variation_of": null,
-   "name": "East German picture story with text bar",
+   "name": "German-language picture story with text bar",
    "name_local": "Bildgeschichte",
    "era": "1962-1974",
    "origin": ["DE", "AT"],
@@ -1150,10 +1305,7 @@
    "languages": ["bar", "de"],
    "borrowed_by": ["BE", "LI"],
    "nearest": "fotoromanzo",
-   "differs": [
-    "soft, slightly faded colour on yellowed paper under a thin dark line",
-    "one picture as wide as the page over a cream bar with two or three lines of text"
-   ],
+   "differs": ["soft, slightly faded colour on yellowed paper under a thin dark line", "one picture as wide as the page over a cream bar with two or three lines of text"],
    "evidence": {"level": "high", "weak": ["Austria: no look of its own found", "whether the bar was typeset or hand-lettered"], "research": ["EW01", "EW06"]},
    "params": {
     "look": {
@@ -1195,7 +1347,8 @@
      "chance": 0,
      "use": "never on this page: the text-bar years had none"
     }
-   }
+   },
+   "short": "German picture story"
   },
   {
    "id": "holzschnitt",
@@ -1210,11 +1363,7 @@
    "borrowed_by": ["AT"],
    "nearest": "cergam",
    "differs": ["chisel strokes where dark meets light, jagged edges", "one or two plates alone on an empty sheet, no words but a small title"],
-   "evidence": {
-    "level": "medium",
-    "weak": ["wood grain and uneven ink", "the German name is ours; the sources say 'ohne Worte' and 'woodcut novel'"],
-    "research": ["EW04"]
-   },
+   "evidence": {"level": "medium", "weak": ["wood grain and uneven ink", "the German name is ours; the sources say 'ohne Worte' and 'woodcut novel'"], "research": ["EW04"]},
    "params": {
     "look": {
      "mid": 0.5,
@@ -1230,7 +1379,7 @@
      "margin": [0,0],
      "gutter": {"x": 0, "y": 0},
      "border": {"kind": "ruled", "width": 0.34, "color": "#1B1918"},
-     "layout": {"family": "set", "pages": [{"pictures": [[17,5,66,82]], "title": [17,89.5,66,7]},{"pictures": [[5,8,43,78], [52,8,43,78]], "title": [5,89,90,7]}]},
+     "layout": {"family": "set", "pages": [{"pictures": [[17,5,66,82]], "title": [17,89.5,66,7]}, {"pictures": [[5,8,43,78], [52,8,43,78]], "title": [5,89,90,7]}]},
      "min_stills": 1,
      "order": "ltr",
      "enter": "fade",
@@ -1254,7 +1403,8 @@
      "chance": 0,
      "use": "never on this page: the form has no words at all"
     }
-   }
+   },
+   "short": "Woodcut novel"
   },
   {
    "id": "tekststrip",
@@ -1316,7 +1466,8 @@
      "chance": 0,
      "use": "rarely: these strips allowed little more than a lone ! or ?"
     }
-   }
+   },
+   "short": "Dutch newspaper strip"
   },
   {
    "id": "kuvasarja",
@@ -1375,7 +1526,8 @@
      "chance": 0,
      "use": "rarely: hardly used on captioned pages"
     }
-   }
+   },
+   "short": "Nordic captioned page"
   },
   {
    "id": "lubok",
@@ -1412,7 +1564,7 @@
       "steps": [0,176],
       "tint": 0.6,
       "shade": 0,
-      "inks": [{"hue": [300,22], "color": "#C9594E"},{"hue": [22,68], "color": "#DDB553"},{"hue": [68,200], "color": "#7FA86C"},{"hue": [200,300], "color": "#8E6A93"}],
+      "inks": [{"hue": [300,22], "color": "#C9594E"}, {"hue": [22,68], "color": "#DDB553"}, {"hue": [68,200], "color": "#7FA86C"}, {"hue": [200,300], "color": "#8E6A93"}],
       "grounds": [[[86, "#8E6A93"], [150, "#DDB553"], [256, "paper"]], [[86, "#7FA86C"], [150, "#C9594E"], [256, "paper"]]],
       "skin": [[84, "#B9803E"], [132, "#DDB553"], [256, "paper"]]
      },
@@ -1454,7 +1606,8 @@
      "chance": 0,
      "use": "never on this page: the old sheets had none"
     }
-   }
+   },
+   "short": "Russian folk sheet"
   },
   {
    "id": "zolty",
@@ -1478,7 +1631,10 @@
      "mid": 0.52,
      "black": {"below": 62, "color": "#1D1B1C"},
      "outline": {"pen": 3, "threshold": 8, "strength": 1},
-     "tone": {"mode": "bands", "bands": [{"to": 62, "fill": "solid"},{"to": 112, "shape": "lines", "angle": 45, "period": 6, "coverage": 0.3},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 62, "fill": "solid"}, {"to": 112, "shape": "lines", "angle": 45, "period": 6, "coverage": 0.3}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#DBBF5C"]}
     },
     "page": {
@@ -1509,7 +1665,8 @@
      "size": 5.5,
      "chance": 0.25
     }
-   }
+   },
+   "short": "Polish yellow-paper comic"
   },
   {
    "id": "manga",
@@ -1585,7 +1742,8 @@
      "chance": 0.35,
      "vertical": true
     }
-   }
+   },
+   "short": "Japanese manga"
   },
   {
    "id": "shojo",
@@ -1630,10 +1788,10 @@
       "family": "set",
       "pages": [
        {
-        "pictures": [{"box": [24,0,54,100], "fade": [14,14,0,0], "border": false},[79,3,20,45], [79,52,20,45],{"box": [0,46,34,54], "fade": [0,16,16,0], "border": false}],
+        "pictures": [{"box": [24,0,54,100], "fade": [14,14,0,0], "border": false}, [79,3,20,45], [79,52,20,45], {"box": [0,46,34,54], "fade": [0,16,16,0], "border": false}],
         "lines": [[4,5,16,38]]
        },
-       {"pictures": [{"box": [36,0,64,100], "fade": [22,0,0,0], "border": false},[2,6,32,40], [6,53,26,41]], "lines": [[37,6,12,44]]}
+       {"pictures": [{"box": [36,0,64,100], "fade": [22,0,0,0], "border": false}, [2,6,32,40], [6,53,26,41]], "lines": [[37,6,12,44]]}
       ]
      },
      "min_stills": 3,
@@ -1659,7 +1817,8 @@
      "chance": 0.5,
      "vertical": true
     }
-   }
+   },
+   "short": "Japanese shojo manga"
   },
   {
    "id": "webtoon",
@@ -1713,7 +1872,8 @@
      "size": 6,
      "chance": 0.3
     }
-   }
+   },
+   "short": "Korean webtoon"
   },
   {
    "id": "lianhuanhua",
@@ -1727,17 +1887,14 @@
    "languages": ["cmn", "hak", "ii", "ug", "wuu", "za", "zh"],
    "borrowed_by": ["MY"],
    "nearest": "tekststrip",
-   "differs": [
-    "one framed picture fills the page, with two lines of text",
-    "a thin brown line with hardly any tone on yellowed paper, a faint ghost of the page behind"
-   ],
+   "differs": ["one framed picture fills the page, with two lines of text", "a thin brown line with hardly any tone on yellowed paper, a faint ghost of the page behind"],
    "evidence": {"level": "high", "weak": ["pen or brush as the main line: sources disagree"], "research": ["EA13"]},
    "params": {
     "look": {
      "mid": 0.62,
      "black": {"below": 12, "color": "#43342A"},
      "outline": {"pen": 2, "threshold": 4, "strength": 1, "budget": 0.18},
-     "tone": {"mode": "bands", "bands": [{"to": 12, "fill": "solid"},{"to": 74, "shape": "lines", "angle": 60, "period": 4, "coverage": 0.2},{"to": 256, "fill": "paper"}]},
+     "tone": {"mode": "bands", "bands": [{"to": 12, "fill": "solid"}, {"to": 74, "shape": "lines", "angle": 60, "period": 4, "coverage": 0.2}, {"to": 256, "fill": "paper"}]},
      "paper": {"colors": ["#D9C592"], "mottle": 6}
     },
     "page": {
@@ -1746,7 +1903,7 @@
      "gutter": {"x": 0, "y": 0},
      "border": {"kind": "ruled", "width": 0.14, "color": "#1F1C1A"},
      "ghost": 0.06,
-     "layout": {"family": "set", "pages": [{"pictures": [[17,4,66,79]], "lines": [[17,85.5,66,11.5]]},{"pictures": [[5,5,68,90]], "lines": [[76,8,19,80]]}]},
+     "layout": {"family": "set", "pages": [{"pictures": [[17,4,66,79]], "lines": [[17,85.5,66,11.5]]}, {"pictures": [[5,5,68,90]], "lines": [[76,8,19,80]]}]},
      "min_stills": 1,
      "order": "ltr",
      "enter": "turn-ltr",
@@ -1770,7 +1927,8 @@
      "chance": 0,
      "use": "never in the picture: the narration carries them"
     }
-   }
+   },
+   "short": "Chinese picture-story book"
   },
   {
    "id": "hongkong",
@@ -1824,7 +1982,7 @@
         "title": [2,5,27,34],
         "lines": [[93.5,4,5,46]]
        },
-       {"pictures": [{"poly": [[0,0], [100,0], [100,100], [0,100]], "big": true},[4,58,26,36], [32,66,22,28]], "title": [4,6,34,36], "lines": [[93.5,6,5,52]]}
+       {"pictures": [{"poly": [[0,0], [100,0], [100,100], [0,100]], "big": true}, [4,58,26,36], [32,66,22,28]], "title": [4,6,34,36], "lines": [[93.5,6,5,52]]}
       ]
      },
      "min_stills": 3,
@@ -1849,7 +2007,8 @@
      "size": 9,
      "chance": 0.6
     }
-   }
+   },
+   "short": "Hong Kong kung fu comic"
   },
   {
    "id": "cergam",
@@ -1874,7 +2033,10 @@
      "contrast": 1.15,
      "black": {"below": 82, "color": "#1A1715", "relief": 9},
      "outline": {"pen": 3, "threshold": 8, "strength": 1},
-     "tone": {"mode": "bands", "bands": [{"to": 82, "fill": "solid"},{"to": 122, "shape": "strokes", "angle": 60, "period": 5, "coverage": 0.4},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 82, "fill": "solid"}, {"to": 122, "shape": "strokes", "angle": 60, "period": 5, "coverage": 0.4}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#D9C9A2"]}
     },
     "page": {
@@ -1885,7 +2047,7 @@
      "book": {"pages": 2, "fold": 0.18},
      "layout": {
       "family": "set",
-      "pages": [{"pictures": [[4,5.5,42,43], [4,51.5,42,43], [54,5.5,42,43], [54,51.5,42,43]]},{"pictures": [[4,5.5,42,89], [54,5.5,42,43], [54,51.5,42,43]]}]
+      "pages": [{"pictures": [[4,5.5,42,43], [4,51.5,42,43], [54,5.5,42,43], [54,51.5,42,43]]}, {"pictures": [[4,5.5,42,89], [54,5.5,42,43], [54,51.5,42,43]]}]
      },
      "min_stills": 3,
      "order": "ltr",
@@ -1909,7 +2071,8 @@
      "size": 5,
      "chance": 0.3
     }
-   }
+   },
+   "short": "Indonesian pocket comic"
   },
   {
    "id": "komiks",
@@ -1944,7 +2107,7 @@
       "tint": 0,
       "shade": 0,
       "dots": {"angle": 45, "period": 5, "coverage": 0.55, "fade": 0.55},
-      "inks": [{"hue": [320,24], "color": "#D67F70"},{"hue": [24,72], "color": "#DBB948"},{"hue": [72,165], "color": "#86A564"},{"hue": [165,320], "color": "#6D9DB2"}],
+      "inks": [{"hue": [320,24], "color": "#D67F70"}, {"hue": [24,72], "color": "#DBB948"}, {"hue": [72,165], "color": "#86A564"}, {"hue": [165,320], "color": "#6D9DB2"}],
       "grounds": [[[104, "#6D9DB2"], [152, "#D99C8B"], [256, "paper"]]],
       "skin": [[84, "#94543E"], [132, "#B96E56"], [256, "#D67F70"]]
      },
@@ -1978,7 +2141,8 @@
      "size": 5.5,
      "chance": 0.3
     }
-   }
+   },
+   "short": "Philippine komiks"
   },
   {
    "id": "lembaht",
@@ -2049,7 +2213,8 @@
      "size": 8,
      "chance": 0.2
     }
-   }
+   },
+   "short": "Thai one-baht comic"
   },
   {
    "id": "dongho",
@@ -2068,10 +2233,7 @@
    ],
    "evidence": {
     "level": "medium",
-    "weak": [
-     "a print tradition Vietnamese comics histories count as their root, not a comic book: say so in the label",
-     "the 1980s picture books rest on one source"
-    ],
+    "weak": ["a print tradition Vietnamese comics histories count as their root, not a comic book: say so in the label", "the 1980s picture books rest on one source"],
     "research": ["SE07"]
    },
    "params": {
@@ -2089,7 +2251,7 @@
       "steps": [0,196],
       "tint": 0.85,
       "shade": 0,
-      "inks": [{"hue": [284,8], "color": "#BD5237"},{"hue": [8,38], "color": "#E4C3A0"},{"hue": [38,72], "color": "#DDB344"},{"hue": [72,284], "color": "#4E8B78"}],
+      "inks": [{"hue": [284,8], "color": "#BD5237"}, {"hue": [8,38], "color": "#E4C3A0"}, {"hue": [38,72], "color": "#DDB344"}, {"hue": [72,284], "color": "#4E8B78"}],
       "grounds": [[[92, "#5B967F"], [146, "#D99B4C"], [256, "paper"]], [[92, "#BD5237"], [146, "#DDB344"], [256, "paper"]]],
       "skin": [[84, "#96683E"], [132, "#C4935F"], [256, "#E4C3A0"]]
      },
@@ -2101,10 +2263,7 @@
      "margin": [1.6,2.4],
      "gutter": {"x": 0, "y": 0},
      "border": {"kind": "rough", "width": 0.36, "color": "#1D1A17"},
-     "layout": {
-      "family": "set",
-      "pages": [{"pictures": [[0,0,23.5,100], [25.5,0,23.5,100], [51,0,23.5,100], [76.5,0,23.5,100]]},{"pictures": [[0,0,49,100], [51,0,49,100]]}]
-     },
+     "layout": {"family": "set", "pages": [{"pictures": [[0,0,23.5,100], [25.5,0,23.5,100], [51,0,23.5,100], [76.5,0,23.5,100]]}, {"pictures": [[0,0,49,100], [51,0,49,100]]}]},
      "min_stills": 2,
      "order": "ltr",
      "enter": "fade",
@@ -2128,7 +2287,8 @@
      "chance": 0.1,
      "use": "sparingly: the prints have none"
     }
-   }
+   },
+   "short": "Vietnamese Đông Hồ print"
   },
   {
    "id": "majalah",
@@ -2149,7 +2309,10 @@
      "mid": 0.62,
      "black": {"below": 14, "color": "#1E1C1B"},
      "outline": {"pen": 3, "threshold": 5, "strength": 1, "budget": 0.19},
-     "tone": {"mode": "bands", "bands": [{"to": 14, "fill": "solid"},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 14, "fill": "solid"}, {"to": 24, "period": 5, "coverage": 0.24, "shape": "lines", "angle": 45}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#E0DCD1"]}
     },
     "page": {
@@ -2180,13 +2343,14 @@
      "size": 4.5,
      "chance": 0.35
     }
-   }
+   },
+   "short": "Malay humour magazine"
   },
   {
    "id": "qisas",
    "kind": "own",
    "variation_of": null,
-   "name": "Cairo children's weekly",
+   "name": "Arabic children's weekly",
    "name_local": "قصص مصورة (qisas musawwara)",
    "era": "1952-1980s",
    "origin": ["EG", "IQ", "SY"],
@@ -2258,7 +2422,8 @@
      "size": 6,
      "chance": 0.3
     }
-   }
+   },
+   "short": "Arabic children's weekly"
   },
   {
    "id": "chitrakatha",
@@ -2287,7 +2452,7 @@
       "steps": [58,200],
       "tint": 0.55,
       "shade": 0.2,
-      "inks": [{"hue": [310,68], "color": "#DFBE58"},{"hue": [68,165], "color": "#4E9A5C"},{"hue": [165,310], "color": "#3580B0"}],
+      "inks": [{"hue": [310,68], "color": "#DFBE58"}, {"hue": [68,165], "color": "#4E9A5C"}, {"hue": [165,310], "color": "#3580B0"}],
       "grounds": [[[90, "#3580B0"], [140, "#4E9A5C"], [196, "#E3D48E"], [256, "paper"]]],
       "skin": [[84, "#96702C"], [132, "#BC8F3C"], [256, "#DFBE58"]]
      },
@@ -2331,7 +2496,8 @@
      "size": 5,
      "chance": 0.1
     }
-   }
+   },
+   "short": "Indian picture-story book"
   },
   {
    "id": "graphicnovel",
@@ -2367,12 +2533,12 @@
       "family": "set",
       "pages": [
        {
-        "pictures": [{"box": [0,0,100,100], "big": true, "border": false, "fade": [5,5,6,6]},[5,57,23,35], [73,8,22,34]],
+        "pictures": [{"box": [0,0,100,100], "big": true, "border": false, "fade": [5,5,6,6]}, [5,57,23,35], [73,8,22,34]],
         "title": [34,88,32,7],
         "lines": [[30,58,24,16]]
        },
        {
-        "pictures": [{"box": [22,0,78,100], "big": true, "border": false, "fade": [16,3,4,4]},[3,8,20,38], [3,52,20,38]],
+        "pictures": [{"box": [22,0,78,100], "big": true, "border": false, "fade": [16,3,4,4]}, [3,8,20,38], [3,52,20,38]],
         "title": [30,88,40,7],
         "lines": [[66,8,26,16]]
        }
@@ -2397,7 +2563,8 @@
      "size": 3,
      "chance": 0
     }
-   }
+   },
+   "short": "Graphic novel"
   },
   {
    "id": "american-silver",
@@ -2450,7 +2617,8 @@
      "chance": 0.25,
      "use": null
     }
-   }
+   },
+   "short": "American comic, silver age"
   },
   {
    "id": "american-sunday",
@@ -2537,7 +2705,8 @@
      "chance": 0.25,
      "use": null
     }
-   }
+   },
+   "short": "American Sunday page"
   },
   {
    "id": "american-golden",
@@ -2600,7 +2769,8 @@
      "chance": 0.25,
      "use": null
     }
-   }
+   },
+   "short": "American comic, golden age"
   },
   {
    "id": "american-romance",
@@ -2684,7 +2854,8 @@
      "chance": 0.15,
      "use": null
     }
-   }
+   },
+   "short": "American romance comic"
   },
   {
    "id": "american-flood",
@@ -2751,7 +2922,8 @@
      "chance": 0.25,
      "use": null
     }
-   }
+   },
+   "short": "American crime comic"
   },
   {
    "id": "american-whites",
@@ -2836,7 +3008,8 @@
      "chance": 0.25,
      "use": null
     }
-   }
+   },
+   "short": "Canadian and Australian comic"
   },
   {
    "id": "american-gr",
@@ -2901,7 +3074,8 @@
      "chance": 0.25,
      "use": null
     }
-   }
+   },
+   "short": "Greek Classics booklet"
   },
   {
    "id": "american-lb",
@@ -2965,7 +3139,8 @@
      "chance": 0.25,
      "use": null
     }
-   }
+   },
+   "short": "Beirut comic reprint"
   },
   {
    "id": "american-za",
@@ -3031,7 +3206,8 @@
      },
      "use": null
     }
-   }
+   },
+   "short": "South African superhero comic"
   },
   {
    "id": "american-ke",
@@ -3106,7 +3282,8 @@
      "chance": 0.4,
      "use": null
     }
-   }
+   },
+   "short": "Nairobi newspaper comic"
   },
   {
    "id": "apaisado-ar",
@@ -3125,7 +3302,7 @@
      "mid": 0.54,
      "contrast": 1.2,
      "black": {"below": 54, "color": "#141414"},
-     "tone": {"mode": "bands", "bands": [{"to": 54, "fill": "solid"},{"to": 106, "fill": "flat", "color": "#8E8C88"},{"to": 256, "fill": "paper"}]},
+     "tone": {"mode": "bands", "bands": [{"to": 54, "fill": "solid"}, {"to": 106, "fill": "flat", "color": "#8E8C88"}, {"to": 256, "fill": "paper"}]},
      "paper": {"colors": ["#DEDBD3"]}
     },
     "page": {
@@ -3152,7 +3329,8 @@
      "fill": "#E6E4DD",
      "stroke": "#141414"
     }
-   }
+   },
+   "short": "New Arabic comics magazine"
   },
   {
    "id": "dostintas-ta",
@@ -3206,7 +3384,8 @@
      "stroke": "#2A241F",
      "chance": 0.35
     }
-   }
+   },
+   "short": "Tamil two-ink pocket book"
   },
   {
    "id": "dostintas-akahon",
@@ -3271,7 +3450,8 @@
      "vertical": true,
      "chance": 0.35
     }
-   }
+   },
+   "short": "Japanese red-book manga"
   },
   {
    "id": "dostintas-pt",
@@ -3336,7 +3516,8 @@
      "fill": "#CECCC6",
      "stroke": "#3A3633"
     }
-   }
+   },
+   "short": "Portuguese two-ink weekly"
   },
   {
    "id": "dostintas-eu",
@@ -3392,7 +3573,8 @@
      "fill": "#D96C44",
      "stroke": "#33302E"
     }
-   }
+   },
+   "short": "Basque three-ink book"
   },
   {
    "id": "dostintas-ci",
@@ -3416,7 +3598,7 @@
       "mode": "spot",
       "sets": [
        [{"color": "#D4C64F", "from": 34, "to": 104}],
-       [{"hue": [344,46], "min_sat": 0.12, "color": "#D29286", "from": 34, "to": 96},{"color": "#CF453E", "from": 34, "to": 96}]
+       [{"hue": [344,46], "min_sat": 0.12, "color": "#D29286", "from": 34, "to": 96}, {"color": "#CF453E", "from": 34, "to": 96}]
       ]
      },
      "turn": "panel",
@@ -3441,7 +3623,8 @@
      "chance": 0.6,
      "size": 7
     }
-   }
+   },
+   "short": "Abidjan press comic"
   },
   {
    "id": "dostintas-ml",
@@ -3462,10 +3645,10 @@
      "tone": {
       "mode": "spot",
       "sets": [
-       [{"hue": [344,46], "min_sat": 0.12, "color": "#A9A59D", "from": 38, "to": 122},{"color": "#2F86A6", "from": 38, "to": 122}],
-       [{"hue": [344,46], "min_sat": 0.12, "color": "#A9A59D", "from": 38, "to": 122},{"color": "#3E9156", "from": 38, "to": 122}],
-       [{"hue": [344,46], "min_sat": 0.12, "color": "#A9A59D", "from": 38, "to": 122},{"color": "#C23B6B", "from": 38, "to": 122}],
-       [{"hue": [344,46], "min_sat": 0.12, "color": "#A9A59D", "from": 38, "to": 122},{"color": "#DE7A2C", "from": 38, "to": 122}]
+       [{"hue": [344,46], "min_sat": 0.12, "color": "#A9A59D", "from": 38, "to": 122}, {"color": "#2F86A6", "from": 38, "to": 122}],
+       [{"hue": [344,46], "min_sat": 0.12, "color": "#A9A59D", "from": 38, "to": 122}, {"color": "#3E9156", "from": 38, "to": 122}],
+       [{"hue": [344,46], "min_sat": 0.12, "color": "#A9A59D", "from": 38, "to": 122}, {"color": "#C23B6B", "from": 38, "to": 122}],
+       [{"hue": [344,46], "min_sat": 0.12, "color": "#A9A59D", "from": 38, "to": 122}, {"color": "#DE7A2C", "from": 38, "to": 122}]
       ]
      },
      "paper": {"colors": ["#E2DED3"], "mottle": 0}
@@ -3490,7 +3673,8 @@
      "fill": "#E8E4DA",
      "stroke": "#24211F"
     }
-   }
+   },
+   "short": "Malayalam children's magazine"
   },
   {
    "id": "gibi-cl",
@@ -3545,13 +3729,14 @@
      "at": "last",
      "chance": 0.6
     }
-   }
+   },
+   "short": "Chilean humour magazine"
   },
   {
    "id": "tebeo-gb",
    "kind": "variation",
    "variation_of": "tebeo",
-   "name": "British humour weekly",
+   "name": "British and Irish humour weekly",
    "name_local": "comic (the weekly paper itself)",
    "era": "1937-1993",
    "origin": ["GB", "IE"],
@@ -3610,7 +3795,8 @@
      "fill": "#C8372C",
      "stroke": "#F2EEE4"
     }
-   }
+   },
+   "short": "British and Irish weekly comic"
   },
   {
    "id": "tebeo-be",
@@ -3661,7 +3847,8 @@
      "fill": "#C24A44",
      "stroke": "#DFCBA8"
     }
-   }
+   },
+   "short": "Flemish newspaper album"
   },
   {
    "id": "tebeo-wal",
@@ -3674,11 +3861,7 @@
    "countries": ["BE"],
    "languages": ["wa"],
    "changes": "black with red on one page and black with blue on the next, dot tints, bold uneven tiers",
-   "evidence": {
-    "level": "medium",
-    "weak": ["the two-ink sheets come from a collectors' forum", "the big-nose drawing can't come out of a filter"],
-    "research": ["EW15"]
-   },
+   "evidence": {"level": "medium", "weak": ["the two-ink sheets come from a collectors' forum", "the big-nose drawing can't come out of a filter"], "research": ["EW15"]},
    "params": {
     "look": {
      "turn": "page",
@@ -3711,13 +3894,14 @@
       {"word": "PAN !", "say": "pahn", "means": "a shot", "source": "words"}
      ]
     }
-   }
+   },
+   "short": "Walloon two-ink weekly"
   },
   {
    "id": "tebeo-rs",
    "kind": "variation",
    "variation_of": "tebeo",
-   "name": "Belgrade weekly, half the pictures in red",
+   "name": "Weekly with half its pictures in red",
    "name_local": "стрип (strip)",
    "era": "1935-1970s",
    "origin": ["RS", "BA"],
@@ -3766,7 +3950,8 @@
      "stroke": "#EFE6D2",
      "size": 6.5
     }
-   }
+   },
+   "short": "Black, white and red weekly"
   },
   {
    "id": "tebeo-bn",
@@ -3818,7 +4003,8 @@
      "fill": "#D23A2E",
      "stroke": "#F4EAD2"
     }
-   }
+   },
+   "short": "Bengali red-and-black strip"
   },
   {
    "id": "bd-cs",
@@ -3859,7 +4045,10 @@
       "mid": 0.62,
       "black": {"below": 34, "color": "#1E1C1D"},
       "outline": {"pen": 3, "threshold": 8, "strength": 1},
-      "tone": {"mode": "bands", "bands": [{"to": 34, "fill": "solid"},{"to": 256, "fill": "paper"}]},
+      "tone": {
+       "mode": "bands",
+       "bands": [{"to": 34, "fill": "solid"}, {"to": 44, "shape": "lines", "angle": 45, "period": 5, "coverage": 0.26}, {"to": 256, "fill": "paper"}]
+      },
       "paper": {"colors": ["#DFD5BE"]}
      }
     },
@@ -3889,7 +4078,8 @@
      "stroke": "#F2E8D0",
      "size": 5
     }
-   }
+   },
+   "short": "Czech and Slovak serial"
   },
   {
    "id": "bd-af",
@@ -3934,7 +4124,8 @@
      ],
      "fill": "#A9502F"
     }
-   }
+   },
+   "short": "French-speaking African album"
   },
   {
    "id": "fumetti-gekiga",
@@ -3992,7 +4183,8 @@
      "size": 7,
      "chance": 0.4
     }
-   }
+   },
+   "short": "Japanese gekiga"
   },
   {
    "id": "fumetti-ko",
@@ -4045,7 +4237,8 @@
      "fill": "#D9CBA6",
      "stroke": "#14110F"
     }
-   }
+   },
+   "short": "Korean drama comic"
   },
   {
    "id": "fumetti-nero",
@@ -4065,7 +4258,7 @@
      "contrast": 1.2,
      "flatten": 3,
      "black": {"below": 96, "color": "#161413", "relief": 10},
-     "tone": {"mode": "bands", "bands": [{"to": 96, "fill": "solid"},{"to": 150, "fill": "flat", "color": "#918E88"},{"to": 256, "fill": "paper"}]},
+     "tone": {"mode": "bands", "bands": [{"to": 96, "fill": "solid"}, {"to": 150, "fill": "flat", "color": "#918E88"}, {"to": 256, "fill": "paper"}]},
      "paper": {"colors": ["#CDCBC4"]}
     },
     "page": {
@@ -4075,10 +4268,7 @@
      "border": {"kind": "ruled", "width": 0.24, "color": "#161413"},
      "layout": {
       "family": "set",
-      "pages": [
-       {"pictures": [[3,5,44,44], [3,51,44,44], [53,5,44,44], [53,51,44,44]]},
-       {"pictures": [[3,5,44,90], [53,5,44,28.7], [53,35.6,44,28.7], [53,66.3,44,28.7]]}
-      ]
+      "pages": [{"pictures": [[3,5,44,44], [3,51,44,44], [53,5,44,44], [53,51,44,44]]}, {"pictures": [[3,5,44,90], [53,5,44,28.7], [53,35.6,44,28.7], [53,66.3,44,28.7]]}]
      },
      "min_stills": 3
     },
@@ -4090,7 +4280,8 @@
       {"word": "TRRR", "say": "trrr", "means": "a drill", "source": "words"}
      ]
     }
-   }
+   },
+   "short": "Italian black pocket comic"
   },
   {
    "id": "fumetti-hu",
@@ -4112,7 +4303,7 @@
      "outline": {"threshold": 7},
      "tone": {
       "mode": "bands",
-      "bands": [{"to": 56, "fill": "solid"},{"to": 110, "fill": "flat", "color": "#77736D"},{"to": 150, "fill": "flat", "color": "#A5A198"},{"to": 256, "fill": "paper"}]
+      "bands": [{"to": 56, "fill": "solid"}, {"to": 110, "fill": "flat", "color": "#77736D"}, {"to": 150, "fill": "flat", "color": "#A5A198"}, {"to": 256, "fill": "paper"}]
      },
      "paper": {"colors": ["#CBC6BA"], "mottle": 5}
     },
@@ -4138,7 +4329,8 @@
      "chance": 0,
      "use": "never on this page: the comics of that time left them out"
     }
-   }
+   },
+   "short": "Hungarian literary comic"
   },
   {
    "id": "fumetti-comix",
@@ -4190,7 +4382,8 @@
      "fill": "#C23B7A",
      "stroke": "#DCD5C2"
     }
-   }
+   },
+   "short": "American underground comix"
   },
   {
    "id": "fumetti-gb",
@@ -4263,7 +4456,8 @@
      ],
      "chance": 0.05
     }
-   }
+   },
+   "short": "British girls' weekly"
   },
   {
    "id": "fumetti-terror",
@@ -4282,7 +4476,10 @@
      "mid": 0.38,
      "contrast": 1.25,
      "black": {"below": 110, "color": "#141211", "relief": 8},
-     "tone": {"mode": "bands", "bands": [{"to": 110, "fill": "solid"},{"to": 134, "shape": "lines", "angle": 0, "period": 4, "coverage": 0.4},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 110, "fill": "solid"}, {"to": 134, "shape": "lines", "angle": 0, "period": 4, "coverage": 0.4}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#D3CCBE"]}
     },
     "page": {
@@ -4302,7 +4499,8 @@
      "fill": "#C24743",
      "stroke": "#141211"
     }
-   }
+   },
+   "short": "Brazilian horror comic"
   },
   {
    "id": "fotoromanzo-za",
@@ -4327,7 +4525,8 @@
       {"word": "CRASH!", "say": "crash", "means": "a wreck", "source": "own"}
      ]
     }
-   }
+   },
+   "short": "South African photo-story"
   },
   {
    "id": "fotoromanzo-ng",
@@ -4357,7 +4556,8 @@
      "fonts": {"title": "Noto Sans", "line": "Noto Sans"}
     },
     "sfx": {"words": [], "use": "none: the study of these magazines lists no sound words, better none than invented ones", "chance": 0}
-   }
+   },
+   "short": "Nigerian photoplay magazine"
   },
   {
    "id": "fotoromanzo-cn",
@@ -4393,7 +4593,7 @@
      "background": ["#DDD2B8"],
      "margin": [0,0],
      "ghost": 0.05,
-     "layout": {"family": "set", "pages": [{"pictures": [[17,4,66,79]], "lines": [[17,85.5,66,11.5]]},{"pictures": [[5,5,68,90]], "lines": [[76,8,19,80]]}]},
+     "layout": {"family": "set", "pages": [{"pictures": [[17,4,66,79]], "lines": [[17,85.5,66,11.5]]}, {"pictures": [[5,5,68,90]], "lines": [[76,8,19,80]]}]},
      "min_stills": 1,
      "motion": "none"
     },
@@ -4403,7 +4603,8 @@
      "fonts": {"title": "Noto Serif CJK SC", "line": "Noto Serif CJK SC"}
     },
     "sfx": {"words": [], "use": "none: the tradition has none", "chance": 0}
-   }
+   },
+   "short": "Chinese film-still book"
   },
   {
    "id": "fotoromanzo-mx",
@@ -4418,10 +4619,7 @@
    "changes": "brown ink, a pale halo round the middle of the picture as if cut out, diagonal tiers, exclamation marks",
    "evidence": {
     "level": "high",
-    "weak": [
-     "the cut-out singer needs a person mask, which the TV doesn't have: without it this is sepia photo and thick balloons",
-     "no wrestler's mask or likeness"
-    ],
+    "weak": ["the cut-out singer needs a person mask, which the TV doesn't have: without it this is sepia photo and thick balloons", "no wrestler's mask or likeness"],
     "research": ["AA18"]
    },
    "params": {
@@ -4447,7 +4645,8 @@
      "size": 6,
      "chance": 0.3
     }
-   }
+   },
+   "short": "Mexican photomontage"
   },
   {
    "id": "holzschnitt-okna",
@@ -4506,7 +4705,8 @@
      "chance": 0,
      "use": "never on this page: the originals had none"
     }
-   }
+   },
+   "short": "Russian stencil windows"
   },
   {
    "id": "holzschnitt-gl",
@@ -4546,7 +4746,8 @@
      "chance": 0.1,
      "use": "sparingly"
     }
-   }
+   },
+   "short": "Galician black page"
   },
   {
    "id": "holzschnitt-sg",
@@ -4566,13 +4767,14 @@
      "background": ["#DDD3BE"],
      "layout": {
       "family": "set",
-      "pages": [{"pictures": [[4,7,56,80], [62,7,34,39], [62,48,34,39]], "title": [4,89,92,7]},{"pictures": [[17,5,66,82]], "title": [17,89.5,66,7]}]
+      "pages": [{"pictures": [[4,7,56,80], [62,7,34,39], [62,48,34,39]], "title": [4,89,92,7]}, {"pictures": [[17,5,66,82]], "title": [17,89.5,66,7]}]
      },
      "min_stills": 2
     },
     "text": {"fonts": {"title": "Noto Serif CJK SC", "line": "Noto Serif CJK SC"}, "title": {"size": 1.6}},
     "sfx": {"words": [], "use": "none found", "chance": 0}
-   }
+   },
+   "short": "Singapore newspaper woodcut"
   },
   {
    "id": "tekststrip-nz",
@@ -4602,7 +4804,7 @@
      "flatten": 5,
      "black": {"below": 38, "color": "#1F1E1D"},
      "outline": {"pen": 3},
-     "tone": {"mode": "bands", "bands": [{"to": 38, "fill": "solid"},{"to": 112, "shape": "dots", "angle": 45, "period": 5, "coverage": 0.3},{"to": 256, "fill": "paper"}]},
+     "tone": {"mode": "bands", "bands": [{"to": 38, "fill": "solid"}, {"to": 112, "shape": "dots", "angle": 45, "period": 5, "coverage": 0.3}, {"to": 256, "fill": "paper"}]},
      "paper": {"colors": ["#DFDAD0"]}
     },
     "page": {
@@ -4620,7 +4822,18 @@
     },
     "text": {
      "title": {"place": "box", "size": 2, "color": "#1F1E1D"},
-     "line": {"place": "balloon", "shape": "round", "fill": "#E6E2D8", "color": "#1F1E1D", "border": 0.14, "tail": "curl", "size": 1.3, "rows": 3, "max": 4, "justify": false},
+     "line": {
+      "place": "balloon",
+      "shape": "round",
+      "fill": "#E6E2D8",
+      "color": "#1F1E1D",
+      "border": 0.14,
+      "tail": "curl",
+      "size": 1.3,
+      "rows": 3,
+      "max": 4,
+      "justify": false
+     },
      "fonts": {"title": "Patrick Hand", "line": "Patrick Hand"}
     },
     "sfx": {
@@ -4635,13 +4848,14 @@
      "chance": 0.1,
      "use": "for Māori songs only; have a speaker check them"
     }
-   }
+   },
+   "short": "New Zealand newspaper strip"
   },
   {
    "id": "kuvasarja-ru",
    "kind": "variation",
    "variation_of": "kuvasarja",
-   "name": "Soviet magazine picture story",
+   "name": "Magazine picture story with nine pictures",
    "name_local": "рассказы в картинках (rasskazy v kartinkakh); uk: мальована історія; be: комікс",
    "era": "1928-1980s",
    "origin": ["RU", "UA", "BY"],
@@ -4712,7 +4926,8 @@
      "chance": 0,
      "use": "rarely: few in the originals"
     }
-   }
+   },
+   "short": "Magazine picture story"
   },
   {
    "id": "kuvasarja-pl",
@@ -4760,7 +4975,8 @@
       {"word": "PLUSK!", "say": "ploosk", "means": "a splash", "source": "words"}
      ]
     }
-   }
+   },
+   "short": "Polish rhymed picture story"
   },
   {
    "id": "kuvasarja-no",
@@ -4793,7 +5009,8 @@
       {"word": "PLASK!", "say": "plask", "means": "a splash", "source": "own"}
      ]
     }
-   }
+   },
+   "short": "Norwegian Christmas booklet"
   },
   {
    "id": "kuvasarja-da",
@@ -4843,7 +5060,8 @@
      "chance": 0,
      "use": "hardly ever: the strip is silent"
     }
-   }
+   },
+   "short": "Danish wordless strip"
   },
   {
    "id": "kuvasarja-lt",
@@ -4863,7 +5081,7 @@
       "mode": "spot",
       "sets": [
        [{"color": "#B9705C", "from": 0, "to": 108}],
-       [{"hue": [344,46], "min_sat": 0.12, "color": "#C9B896", "from": 0, "to": 108},{"color": "#8FA37C", "from": 0, "to": 108}],
+       [{"hue": [344,46], "min_sat": 0.12, "color": "#C9B896", "from": 0, "to": 108}, {"color": "#8FA37C", "from": 0, "to": 108}],
        [{"color": "#D1AC62", "from": 0, "to": 108}]
       ]
      },
@@ -4878,7 +5096,8 @@
       {"word": "TUK TUK", "say": "took took", "means": "a knock", "source": "words"}
      ]
     }
-   }
+   },
+   "short": "Lithuanian four windows"
   },
   {
    "id": "kuvasarja-mn",
@@ -4944,7 +5163,8 @@
      "size": 4,
      "use": "have a native reader check the last two"
     }
-   }
+   },
+   "short": "Mongolian satire magazine"
   },
   {
    "id": "kuvasarja-ca",
@@ -4965,7 +5185,7 @@
      "flatten": 4,
      "black": {"below": 34, "color": "#2B2623"},
      "outline": {"pen": 4, "threshold": 7, "widen": 1, "wobble": 0.8, "simplify": 2},
-     "tone": {"mode": "bands", "bands": [{"to": 34, "fill": "solid"},{"to": 82, "shape": "lines", "angle": 0, "period": 6, "coverage": 0.34},{"to": 256, "fill": "paper"}]},
+     "tone": {"mode": "bands", "bands": [{"to": 34, "fill": "solid"}, {"to": 82, "shape": "lines", "angle": 0, "period": 6, "coverage": 0.34}, {"to": 256, "fill": "paper"}]},
      "paper": {"colors": ["#DFC27A", "#D9A79C", "#AEBF94"]}
     },
     "page": {
@@ -4984,7 +5204,8 @@
       {"word": "XAP!", "say": "shap", "means": "a splash", "source": "words"}
      ]
     }
-   }
+   },
+   "short": "Catalan auca sheet"
   },
   {
    "id": "kuvasarja-he",
@@ -5004,7 +5225,7 @@
      "tone": {
       "mode": "spot",
       "sets": [
-       [{"hue": [344,46], "min_sat": 0.12, "color": "#D0BFA0", "from": 0, "to": 112},{"color": "#9FBAC4", "from": 0, "to": 112}],
+       [{"hue": [344,46], "min_sat": 0.12, "color": "#D0BFA0", "from": 0, "to": 112}, {"color": "#9FBAC4", "from": 0, "to": 112}],
        [{"color": "#D3AE84", "from": 0, "to": 112}]
       ]
      },
@@ -5027,7 +5248,8 @@
      ],
      "use": "hardly any: the rhymes tell the sounds"
     }
-   }
+   },
+   "short": "Early Hebrew rhymed strip"
   },
   {
    "id": "zolty-hr",
@@ -5046,7 +5268,10 @@
      "contrast": 1.2,
      "black": {"below": 78, "color": "#121112", "relief": 10},
      "turn": "page",
-     "tone": {"mode": "bands", "bands": [{"to": 78, "fill": "solid"},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 78, "fill": "solid"}, {"to": 88, "period": 6, "coverage": 0.28, "shape": "lines", "angle": 45}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#B9C9A4", "#DEC68D", "#DBB0A0"]}
     },
     "page": {
@@ -5078,7 +5303,8 @@
      "stroke": "#121112",
      "chance": 0.15
     }
-   }
+   },
+   "short": "Croatian one-tint page"
   },
   {
    "id": "zolty-tr",
@@ -5118,7 +5344,8 @@
      "fill": "#E6DEBB",
      "stroke": "#1F1C1A"
     }
-   }
+   },
+   "short": "Turkish adventure comic"
   },
   {
    "id": "zolty-saigon",
@@ -5137,7 +5364,10 @@
      "mid": 0.58,
      "black": {"below": 52, "color": "#5B3E8C"},
      "outline": {"threshold": 7},
-     "tone": {"mode": "bands", "bands": [{"to": 52, "fill": "solid"},{"to": 100, "shape": "lines", "angle": 45, "period": 6, "coverage": 0.3},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 52, "fill": "solid"}, {"to": 100, "shape": "lines", "angle": 45, "period": 6, "coverage": 0.3}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#DFD7C3"]}
     },
     "page": {
@@ -5160,7 +5390,8 @@
      "fill": "#E6DFCD",
      "stroke": "#5B3E8C"
     }
-   }
+   },
+   "short": "Saigon youth magazine"
   },
   {
    "id": "zolty-ttakji",
@@ -5180,7 +5411,10 @@
      "black": {"below": 44, "color": "#2B3350"},
      "outline": {"pen": 2, "threshold": 5, "gaps": 0.06},
      "effects": {"starve": 0.3},
-     "tone": {"mode": "bands", "bands": [{"to": 44, "fill": "solid"},{"to": 92, "shape": "strokes", "angle": 45, "period": 5, "coverage": 0.3},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 44, "fill": "solid"}, {"to": 92, "shape": "strokes", "angle": 45, "period": 5, "coverage": 0.3}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#CDBB94"], "mottle": 7, "grain": 10}
     },
     "page": {
@@ -5204,7 +5438,8 @@
      "fill": "#D9C9A4",
      "stroke": "#2B3350"
     }
-   }
+   },
+   "short": "Korean stencil booklet"
   },
   {
    "id": "zolty-gh",
@@ -5229,7 +5464,10 @@
      "black": {"below": 40, "color": "#4E4380"},
      "outline": {"pen": 2, "threshold": 5, "gaps": 0.04},
      "effects": {"starve": 0.25},
-     "tone": {"mode": "bands", "bands": [{"to": 40, "fill": "solid"},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 40, "fill": "solid"}, {"to": 50, "period": 5, "coverage": 0.36, "shape": "lines", "angle": 45}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#DED6C7"], "mottle": 5}
     },
     "page": {
@@ -5245,7 +5483,8 @@
      "fonts": {"title": "Noto Sans Mono", "line": "Noto Sans Mono"}
     },
     "sfx": {"words": [], "use": "none confirmed: don't invent any", "chance": 0}
-   }
+   },
+   "short": "Ghanaian pamphlet comic"
   },
   {
    "id": "manga-yonkoma",
@@ -5265,7 +5504,7 @@
      "flatten": 3,
      "turn": null,
      "black": {"below": 26, "color": "#222222"},
-     "tone": {"mode": "bands", "bands": [{"to": 26, "fill": "solid"},{"to": 92, "fill": "flat", "color": "#B4B0A6"},{"to": 256, "fill": "paper"}]},
+     "tone": {"mode": "bands", "bands": [{"to": 26, "fill": "solid"}, {"to": 92, "fill": "flat", "color": "#B4B0A6"}, {"to": 256, "fill": "paper"}]},
      "paper": {"colors": ["#DFDACC"]}
     },
     "page": {
@@ -5298,7 +5537,8 @@
      "size": 4,
      "chance": 0.3
     }
-   }
+   },
+   "short": "Japanese four-panel strip"
   },
   {
    "id": "webtoon-cn",
@@ -5337,7 +5577,8 @@
      "fill": "#FFD27A",
      "stroke": "#16141C"
     }
-   }
+   },
+   "short": "Chinese full-colour strip"
   },
   {
    "id": "lianhuanhua-tw",
@@ -5356,7 +5597,10 @@
      "mid": 0.6,
      "black": {"below": 34, "color": "#1D1B19"},
      "outline": {"pen": 3, "threshold": 7},
-     "tone": {"mode": "bands", "bands": [{"to": 34, "fill": "solid"},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 34, "fill": "solid"}, {"to": 44, "shape": "lines", "angle": 60, "period": 4, "coverage": 0.26}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#DBCFAF"]}
     },
     "page": {
@@ -5371,7 +5615,18 @@
     },
     "text": {
      "title": {"place": "corner", "vertical": true, "fill": "#D1372C", "color": "#F4E8C8", "border": 0.14, "size": 1.5},
-     "line": {"place": "balloon", "shape": "oval", "vertical": true, "fill": "#E4DABD", "color": "#1D1B19", "border": 0.16, "tail": "point", "size": 1.35, "rows": 2, "max": 4},
+     "line": {
+      "place": "balloon",
+      "shape": "oval",
+      "vertical": true,
+      "fill": "#E4DABD",
+      "color": "#1D1B19",
+      "border": 0.16,
+      "tail": "point",
+      "size": 1.35,
+      "rows": 2,
+      "max": 4
+     },
      "fonts": {"title": "Noto Serif CJK TC", "line": "Noto Serif CJK TC", "sfx": "Noto Sans CJK TC"}
     },
     "sfx": {
@@ -5385,7 +5640,8 @@
      "chance": 0.3,
      "use": null
     }
-   }
+   },
+   "short": "Taiwanese rental-shop comic"
   },
   {
    "id": "lianhuanhua-mn",
@@ -5410,7 +5666,8 @@
     "page": {"layout": {"family": "set", "pages": [{"pictures": [[5,5,66,88]], "lines": [[74,6,20,86]]}]}},
     "text": {"line": {"vertical": "lr", "size": 2.2}, "title": {"size": 2}, "fonts": {"title": "Noto Sans Mongolian", "line": "Noto Sans Mongolian"}},
     "sfx": {"words": [], "use": "none: no example of drawn sound words was found", "chance": 0}
-   }
+   },
+   "short": "Mongolian-script picture book"
   },
   {
    "id": "lianhuanhua-bo",
@@ -5432,7 +5689,8 @@
    "params": {
     "text": {"line": {"size": 2, "leading": 1.9}, "fonts": {"title": "Noto Serif Tibetan", "line": "Noto Serif Tibetan"}},
     "sfx": {"words": [], "use": "none found", "chance": 0}
-   }
+   },
+   "short": "Tibetan picture-story book"
   },
   {
    "id": "cergam-wayang",
@@ -5454,7 +5712,10 @@
     "look": {
      "mid": 0.56,
      "black": {"below": 54, "color": "#24201C", "relief": 0},
-     "tone": {"mode": "bands", "bands": [{"to": 54, "fill": "solid"},{"to": 108, "shape": "strokes", "angle": 60, "period": 5, "coverage": 0.3},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 54, "fill": "solid"}, {"to": 108, "shape": "strokes", "angle": 60, "period": 5, "coverage": 0.3}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#E0D7C2"]}
     },
     "page": {
@@ -5476,7 +5737,8 @@
      "size": 3,
      "chance": 0.15
     }
-   }
+   },
+   "short": "Bandung wayang comic"
   },
   {
    "id": "cergam-cd",
@@ -5496,7 +5758,10 @@
      "black": {"below": 112, "color": "#2F2D2B", "relief": 7},
      "outline": {"threshold": 7},
      "effects": {"starve": 0.18},
-     "tone": {"mode": "bands", "bands": [{"to": 112, "fill": "solid"},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 112, "fill": "solid"}, {"to": 122, "shape": "strokes", "angle": 60, "period": 5, "coverage": 0.36}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#D3CDBD"], "mottle": 7}
     },
     "page": {
@@ -5520,7 +5785,8 @@
      "fonts": {"title": "Permanent Marker", "line": "Patrick Hand", "sfx": "Permanent Marker"}
     },
     "sfx": {"words": [], "use": "none confirmed from a page: better leave them out than invent Lingala", "chance": 0}
-   }
+   },
+   "short": "Kinshasa street comic"
   },
   {
    "id": "cergam-km",
@@ -5533,11 +5799,7 @@
    "countries": ["KH"],
    "languages": ["km"],
    "changes": "a copy of a copy on tan-grey paper: brown-black, contrast gone, thin lines dropped, dark parts clogged",
-   "evidence": {
-    "level": "medium",
-    "weak": ["one newspaper article carries the paper and the copy loss", "panel count", "sound words from a dictionary"],
-    "research": ["SE13"]
-   },
+   "evidence": {"level": "medium", "weak": ["one newspaper article carries the paper and the copy loss", "panel count", "sound words from a dictionary"], "research": ["SE13"]},
    "params": {
     "look": {
      "mid": 0.5,
@@ -5545,7 +5807,10 @@
      "black": {"below": 92, "color": "#3B342D", "relief": 0},
      "outline": {"pen": 2, "threshold": 9, "gaps": 0.25},
      "effects": {"starve": 0.25},
-     "tone": {"mode": "bands", "bands": [{"to": 92, "fill": "solid"},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 92, "fill": "solid"}, {"to": 102, "shape": "strokes", "angle": 60, "period": 5, "coverage": 0.32}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#C9BCA3"], "mottle": 8}
     },
     "page": {"background": ["#C9BCA3"], "border": {"kind": "rough", "width": 0.22, "color": "#3B342D"}},
@@ -5564,7 +5829,8 @@
      "stroke": "#3B342D",
      "size": 4
     }
-   }
+   },
+   "short": "Cambodian copied comic"
   },
   {
    "id": "komiks-ro",
@@ -5623,7 +5889,8 @@
      "stroke": "#F6ECD4",
      "size": 5
     }
-   }
+   },
+   "short": "Romanian magazine comic"
   },
   {
    "id": "komiks-bg",
@@ -5649,7 +5916,7 @@
       "levels": 7,
       "lift": 14,
       "top": 230,
-      "swings": [{"sat": 1.25, "cast": [1.06,0.98,0.9]},{"sat": 0.55, "cast": [1.02,1.02,0.96]},{"sat": 1, "cast": [0.88,0.98,1.1]},{"sat": 1.1, "cast": [1.12,0.94,0.78]}]
+      "swings": [{"sat": 1.25, "cast": [1.06,0.98,0.9]}, {"sat": 0.55, "cast": [1.02,1.02,0.96]}, {"sat": 1, "cast": [0.88,0.98,1.1]}, {"sat": 1.1, "cast": [1.12,0.94,0.78]}]
      },
      "paper": {"colors": ["#DDD2B8"]}
     },
@@ -5669,7 +5936,8 @@
      "stroke": "#F6EBCF",
      "size": 5.5
     }
-   }
+   },
+   "short": "Bulgarian magazine comic"
   },
   {
    "id": "dongho-et",
@@ -5729,7 +5997,8 @@
      "fonts": {"title": "Noto Serif Ethiopic", "line": "Noto Serif Ethiopic", "sfx": "Noto Serif Ethiopic"}
     },
     "sfx": {"words": [], "use": "none found", "chance": 0}
-   }
+   },
+   "short": "Ethiopian story rows"
   },
   {
    "id": "dongho-my",
@@ -5776,7 +6045,7 @@
      "layout": {
       "family": "set",
       "wave": {"amplitude": 2.2, "waves": 5},
-      "pages": [{"pictures": [[0,0,100,48.5], [0,51.5,100,48.5]]},{"pictures": [[0,0,100,48.5], [0,51.5,49,48.5], [51,51.5,49,48.5]]}]
+      "pages": [{"pictures": [[0,0,100,48.5], [0,51.5,100,48.5]]}, {"pictures": [[0,0,100,48.5], [0,51.5,49,48.5], [51,51.5,49,48.5]]}]
      },
      "min_stills": 2
     },
@@ -5790,13 +6059,14 @@
      "chance": 0,
      "use": "unchecked: ask a Burmese reader first"
     }
-   }
+   },
+   "short": "Burmese mural colours"
   },
   {
    "id": "majalah-tz",
    "kind": "variation",
    "variation_of": "majalah",
-   "name": "Dar es Salaam comic magazine",
+   "name": "East African comic magazine",
    "name_local": "katuni, vikatuni; katuni za vichekesho",
    "era": "1978-2019",
    "origin": ["TZ", "KE"],
@@ -5814,7 +6084,7 @@
      "mid": 0.6,
      "black": {"below": 36, "color": "#3A3836"},
      "effects": {"starve": 0.12},
-     "tone": {"mode": "bands", "bands": [{"to": 36, "fill": "solid"},{"to": 74, "fill": "flat", "color": "#A39E95"},{"to": 256, "fill": "paper"}]},
+     "tone": {"mode": "bands", "bands": [{"to": 36, "fill": "solid"}, {"to": 74, "fill": "flat", "color": "#A39E95"}, {"to": 256, "fill": "paper"}]},
      "paper": {"colors": ["#D2CBBE"], "mottle": 6}
     },
     "page": {
@@ -5839,7 +6109,8 @@
      "chance": 0.5,
      "size": 5
     }
-   }
+   },
+   "short": "East African comic magazine"
   },
   {
    "id": "majalah-sn",
@@ -5852,16 +6123,15 @@
    "countries": ["SN"],
    "languages": ["ff", "wo"],
    "changes": "newsprint, regular rows of six to eight, lively uneven handwriting, a footnote line under the page, PPEEIIIIMMPP across a street",
-   "evidence": {
-    "level": "medium",
-    "weak": ["the picture alone is a generic pen line: lettering and footnote do it", "black on newsprint is assumed"],
-    "research": ["AA12"]
-   },
+   "evidence": {"level": "medium", "weak": ["the picture alone is a generic pen line: lettering and footnote do it", "black on newsprint is assumed"], "research": ["AA12"]},
    "params": {
     "look": {
      "paper": {"colors": ["#D5CEC2"]},
      "black": {"color": "#2E2B28"},
-     "tone": {"mode": "bands", "bands": [{"to": 28, "fill": "solid"},{"to": 80, "shape": "strokes", "angle": 50, "period": 6, "coverage": 0.24},{"to": 256, "fill": "paper"}]}
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 28, "fill": "solid"}, {"to": 80, "shape": "strokes", "angle": 50, "period": 6, "coverage": 0.24}, {"to": 256, "fill": "paper"}]
+     }
     },
     "page": {
      "background": ["#D5CEC2"],
@@ -5881,7 +6151,8 @@
      "stroke": "#2E2B28",
      "chance": 0.45
     }
-   }
+   },
+   "short": "Dakar satirical weekly"
   },
   {
    "id": "majalah-pk",
@@ -5895,16 +6166,15 @@
    "languages": ["ps", "sd", "ur"],
    "borrowed_by": ["AF"],
    "changes": "one row of four pictures read from the right over a wide band of large Nastaliq",
-   "evidence": {
-    "level": "medium",
-    "weak": ["the picture is a plain newsprint strip; the sloping Nastaliq does the work", "Afghanistan: not researched"],
-    "research": ["SA14"]
-   },
+   "evidence": {"level": "medium", "weak": ["the picture is a plain newsprint strip; the sloping Nastaliq does the work", "Afghanistan: not researched"], "research": ["SA14"]},
    "params": {
     "look": {
      "mid": 0.56,
      "black": {"below": 40, "color": "#25211D"},
-     "tone": {"mode": "bands", "bands": [{"to": 40, "fill": "solid"},{"to": 92, "shape": "lines", "angle": 45, "period": 6, "coverage": 0.24},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 40, "fill": "solid"}, {"to": 92, "shape": "lines", "angle": 45, "period": 6, "coverage": 0.24}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#DFD5BE"]}
     },
     "page": {
@@ -5937,7 +6207,8 @@
      "chance": 0.05,
      "size": 4
     }
-   }
+   },
+   "short": "Urdu newspaper strip"
   },
   {
    "id": "majalah-lk",
@@ -5955,7 +6226,10 @@
     "look": {
      "mid": 0.56,
      "black": {"below": 40, "color": "#25211D"},
-     "tone": {"mode": "bands", "bands": [{"to": 40, "fill": "solid"},{"to": 92, "shape": "lines", "angle": 45, "period": 6, "coverage": 0.24},{"to": 256, "fill": "paper"}]},
+     "tone": {
+      "mode": "bands",
+      "bands": [{"to": 40, "fill": "solid"}, {"to": 92, "shape": "lines", "angle": 45, "period": 6, "coverage": 0.24}, {"to": 256, "fill": "paper"}]
+     },
      "paper": {"colors": ["#DFD5BE"]}
     },
     "page": {
@@ -5988,7 +6262,8 @@
      "chance": 0.05,
      "size": 4
     }
-   }
+   },
+   "short": "Sinhala story paper"
   },
   {
    "id": "majalah-dz",
@@ -6010,9 +6285,9 @@
      "tone": {
       "mode": "spot",
       "sets": [
-       [{"hue": [344,46], "min_sat": 0.12, "color": "#D79C92", "from": 32, "to": 92},{"color": "#C9574B", "from": 32, "to": 92}],
+       [{"hue": [344,46], "min_sat": 0.12, "color": "#D79C92", "from": 32, "to": 92}, {"color": "#C9574B", "from": 32, "to": 92}],
        [{"color": "#2C2A28", "from": 32, "to": 32}],
-       [{"hue": [344,46], "min_sat": 0.12, "color": "#BDB4A4", "from": 32, "to": 92},{"color": "#5E9460", "from": 32, "to": 92}]
+       [{"hue": [344,46], "min_sat": 0.12, "color": "#BDB4A4", "from": 32, "to": 92}, {"color": "#5E9460", "from": 32, "to": 92}]
       ]
      },
      "paper": {"colors": ["#D5CEC2"]}
@@ -6039,7 +6314,8 @@
      "stroke": "#F4ECD8",
      "size": 5
     }
-   }
+   },
+   "short": "Algerian press strip"
   },
   {
    "id": "qisas-gulf",
@@ -6089,7 +6365,8 @@
       {"word": "هاها", "say": "haha", "means": "laughter", "source": "page"}
      ]
     }
-   }
+   },
+   "short": "Gulf children's magazine"
   },
   {
    "id": "qisas-ir",
@@ -6141,7 +6418,8 @@
      ],
      "chance": 0.15
     }
-   }
+   },
+   "short": "Iranian children's weekly"
   },
   {
    "id": "qisas-he",
@@ -6199,7 +6477,8 @@
      "stroke": "#F6EFDC",
      "chance": 0.4
     }
-   }
+   },
+   "short": "Hebrew youth magazine"
   },
   {
    "id": "chitrakatha-hero",
@@ -6255,7 +6534,8 @@
      "size": 9,
      "chance": 0.6
     }
-   }
+   },
+   "short": "Hindi hero comic"
   },
   {
    "id": "chitrakatha-te",
@@ -6320,7 +6600,8 @@
      "chance": 0.5,
      "size": 5
     }
-   }
+   },
+   "short": "Telugu picture stories"
   },
   {
    "id": "graphicnovel-ink",
@@ -6346,7 +6627,7 @@
      "tone": {
       "mode": "spot",
       "sets": [
-       [{"hue": [344,46], "min_sat": 0.12, "color": "#C6B9A4", "from": 54, "to": 116},{"color": "#8FA6AE", "from": 54, "to": 116}],
+       [{"hue": [344,46], "min_sat": 0.12, "color": "#C6B9A4", "from": 54, "to": 116}, {"color": "#8FA6AE", "from": 54, "to": 116}],
        [{"color": "#D0A050", "from": 54, "to": 116}],
        [{"color": "#B9705C", "from": 54, "to": 116}]
       ]
@@ -6379,7 +6660,8 @@
      "size": 4,
      "use": "few and small"
     }
-   }
+   },
+   "short": "Québec graphic novel"
   },
   {
    "id": "graphicnovel-metal",
@@ -6389,8 +6671,8 @@
    "name_local": "bande dessinée adulte, couleur directe",
    "era": "1975-1987",
    "origin": ["FR"],
-   "countries": ["FR"],
-   "languages": ["br", "co", "fr", "oc"],
+   "countries": [],
+   "languages": [],
    "changes": "one huge silent picture in smooth unreal ramps (blue night, turquoise, orange light; or violet, rose, sand) with airbrush grain, no insets",
    "evidence": {"level": "medium", "weak": ["paper", "says '1970s science fiction' before it says 'French'"], "research": ["EW16"]},
    "params": {
@@ -6433,7 +6715,8 @@
      "chance": 0,
      "use": "mostly none: several of these stories are silent"
     }
-   }
+   },
+   "short": "French science-fiction comic"
   }
  ],
  "fonts": {
@@ -6806,13 +7089,7 @@
    "scripts": ["latin", "latin-ext", "tamil", "vietnamese"],
    "text_kb": 40
   },
-  "Kavivanar": {
-   "license": "OFL-1.1",
-   "from": "Google Fonts, ofl/kavivanar",
-   "used_for": {"line": ["dostintas-ta"]},
-   "scripts": ["latin", "latin-ext", "tamil"],
-   "text_kb": 25
-  },
+  "Kavivanar": {"license": "OFL-1.1", "from": "Google Fonts, ofl/kavivanar", "used_for": {"line": ["dostintas-ta"]}, "scripts": ["latin", "latin-ext", "tamil"], "text_kb": 25},
   "Baloo Chettan 2": {
    "license": "OFL-1.1",
    "from": "Google Fonts, ofl/baloochettan2",
@@ -6952,11 +7229,7 @@
    "songs_get": "lembaht",
    "why": "Only its layout is special (three equal boxes, the joke in the last); the picture would pass for a European album. A second Thai page if one is ever wanted."
   },
-  "SE09": {
-   "what": "Vietnam: weekly books of the 1990s and after",
-   "songs_get": "dongho",
-   "why": "Reads as old manga; the researcher says it is not worth a filter."
-  },
+  "SE09": {"what": "Vietnam: weekly books of the 1990s and after", "songs_get": "dongho", "why": "Reads as old manga; the researcher says it is not worth a filter."},
   "SE11": {
    "what": "Malaysia and Singapore: early Malay comic books",
    "songs_get": "majalah",
@@ -6973,11 +7246,7 @@
    "songs_get": "kuvasarja-ru",
    "why": "Clear on a TV (charcoal, one red, no gutters), but that look belongs to war testimony. Not for party songs."
   },
-  "EN09": {
-   "what": "Greece (2): the adult magazines",
-   "songs_get": "american-gr",
-   "why": "Black-and-white European comics with Greek letters, no print sign of its own."
-  },
+  "EN09": {"what": "Greece (2): the adult magazines", "songs_get": "american-gr", "why": "Black-and-white European comics with Greek letters, no print sign of its own."},
   "EN28": {"what": "Russia (4): comics today", "songs_get": "lubok", "why": "American comics with Cyrillic words."},
   "EW02": {
    "what": "Germany (West), weekly funny comics",
@@ -7007,11 +7276,7 @@
    "why": "Colour dabs over a woodcut line: lubok shows the same thing, better documented."
   },
   "EW17": {"what": "France, pocket comics", "songs_get": "bd", "why": "Little of its own: a small fumetti page."},
-  "EW18": {
-   "what": "France (Lorraine), Épinal picture sheets",
-   "songs_get": "bd",
-   "why": "Flat stencil colour in a grid with text under it: between bd and kuvasarja-pl."
-  },
+  "EW18": {"what": "France (Lorraine), Épinal picture sheets", "songs_get": "bd", "why": "Flat stencil colour in a grid with text under it: between bd and kuvasarja-pl."},
   "EW21": {
    "what": "Italy, children's weekly with verses",
    "songs_get": "fumetti",
@@ -7247,11 +7512,7 @@
   "EA19": {
    "what": "Tibet (China): Tibetan-language picture-story books",
    "sure": "low",
-   "urls": [
-    "https://commons.wikimedia.org/wiki/File:The_Swan_(p._1).jpg",
-    "https://en.people.cn/n3/2022/0424/c90000-10088144.html",
-    "http://www.mgl9.com/post/6089.html"
-   ]
+   "urls": ["https://commons.wikimedia.org/wiki/File:The_Swan_(p._1).jpg", "https://en.people.cn/n3/2022/0424/c90000-10088144.html", "http://www.mgl9.com/post/6089.html"]
   },
   "SE01": {
    "what": "Indonesia: pocket cergam (martial arts, romance, historical adventure)",
@@ -8242,11 +8503,7 @@
   "EW32": {
    "what": "United Kingdom, science-fiction weekly",
    "sure": "medium",
-   "urls": [
-    "https://en.wikipedia.org/wiki/2000_AD_(comics)",
-    "https://en.wikipedia.org/wiki/Tharg_the_Mighty",
-    "https://www.nature.com/articles/palcomms201737"
-   ]
+   "urls": ["https://en.wikipedia.org/wiki/2000_AD_(comics)", "https://en.wikipedia.org/wiki/Tharg_the_Mighty", "https://www.nature.com/articles/palcomms201737"]
   },
   "EW33": {
    "what": "United Kingdom, colour-gravure weekly",
@@ -8645,10 +8902,7 @@
   "AA36": {
    "what": "USA: romance comics",
    "sure": "high",
-   "urls": [
-    "https://en.wikipedia.org/wiki/Romance_comics",
-    "https://legionofandy.com/2021/04/07/ben-day-dots-part-9b-1950s-and-60s-the-silver-age-of-comics-part-2/"
-   ]
+   "urls": ["https://en.wikipedia.org/wiki/Romance_comics", "https://legionofandy.com/2021/04/07/ben-day-dots-part-9b-1950s-and-60s-the-silver-age-of-comics-part-2/"]
   },
   "AA37": {
    "what": "USA: horror and crime comics",
@@ -8676,11 +8930,7 @@
   "AA40": {
    "what": "USA: modern digital colour",
    "sure": "high",
-   "urls": [
-    "https://en.wikipedia.org/wiki/Colorist",
-    "https://en.wikipedia.org/wiki/Modern_Age_of_Comic_Books",
-    "https://en.wikipedia.org/wiki/American_comic_book"
-   ]
+   "urls": ["https://en.wikipedia.org/wiki/Colorist", "https://en.wikipedia.org/wiki/Modern_Age_of_Comic_Books", "https://en.wikipedia.org/wiki/American_comic_book"]
   }
  },
  "tested": {
@@ -8694,13 +8944,7 @@
   "looks_changed": 24,
   "variations_changed": 29,
   "by_eye": "87 cards without names, 29 filters on three pictures each: sorted side by side 29 of 29 right; the tradition named from the picture alone 10 of 29, with a second guess 17 (version 1)",
-  "closest_pictures": [
-   ["cergam", "holzschnitt",9.8],
-   ["apaisado", "kuvasarja",11.2],
-   ["apaisado", "tekststrip",11.6],
-   ["apaisado", "fumetti",11.8],
-   ["fumetti", "kuvasarja",11.8]
-  ],
+  "closest_pictures": [["cergam", "holzschnitt",9.8], ["apaisado", "kuvasarja",11.2], ["apaisado", "tekststrip",11.6], ["apaisado", "fumetti",11.8], ["fumetti", "kuvasarja",11.8]],
   "closest_before": 5,
   "original": {
    "frames": "five",

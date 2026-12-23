@@ -197,10 +197,11 @@ without the files changing. For songs published before: `python -I deploy/write-
 published the studio draws its pictures in the background, never while a song is being made: about 10 s on the processor, no
 graphics card, about 0.3 MB a song. They go to `prints/` in the library, one flat folder with an index, `prints.json`, and
 the song's catalog entry gets `print` (which pictures there are and how they belong together), `no` (its number, the
-same on every player) and `country` (contract §1.2). A player that doesn't know them ignores them. Which style a song gets
-follows the singer's country, then the song's language and year. The country comes from
-MusicBrainz: asked once per singer, only with the name, and only while `ALBUM_LOOKUP` is on; you can correct it on the
-song's page. Songs published before get theirs one after the other while the studio has nothing else to do; all at once does
+same on every player; contract §1.2). A player that doesn't know them ignores them. Which style a song gets
+follows the singer's country, then the song's language and year. The country is part of
+every song's details, beside album, year and genre, with the pictures switched off too: MusicBrainz is asked once per singer, only with
+the name, and only while `ALBUM_LOOKUP` is on. You can correct it on the song's page, for all songs of the singer or only
+for this one, and your correction lasts. Songs published before get theirs one after the other while the studio has nothing else to do; all at once does
 `deploy/print-songs.py` (740 songs in about 15 minutes with nine workers; its head says how), into a folder of its own or
 into the library with `--into-library`. What draws them, and under which licences, stands in
 [`comics/README.md`](comics/README.md).

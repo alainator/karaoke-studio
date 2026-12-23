@@ -981,12 +981,17 @@ function albumHtml(j, id) {
   const txt = shown ? `<b>${esc(m.album || "(no album name)")}</b>${m.year ? ` · ${m.year}` : ""}${m.genre ? ` · ${esc(m.genre)}` : ""} <span class="hint">— ${m.status === "hand" ? `set by ${esc(m.by || "you")}` : `found on ${m.source === "musicbrainz" ? "MusicBrainz" : "iTunes"}`}</span>`
     : m.status === "none" ? `<span class="hint">No album found for this song: players show its letter tile.</span>`
     : m.status === "cleared" ? `<span class="hint">Album removed: players show the letter tile.</span>` : `<span class="hint">The album hasn't been looked up yet.</span>`;
+  const land = m.country ? `${esc(countryName(m.country))} <span class="hint">— ${{song: "set for this song", hand: "set for this singer", musicbrainz: "MusicBrainz"}[m.country_from] || "looked up"}</span>` : `<span class="hint">not known</span>`;
   return `<div id="albumbox" style="display:flex;gap:12px;align-items:center;margin:0 0 12px">${img}<div style="min-width:0">
     <div>${txt}</div>
-    <div class="row" style="gap:6px;margin-top:5px;flex-wrap:wrap"><button class="ghost" id="al-look" style="padding:3px 9px;font-size:12px" title="Search the iTunes catalogue and MusicBrainz again for this song's album and cover">↻ Look up again</button><button class="ghost" id="al-edit" style="padding:3px 9px;font-size:12px">Edit</button>${shown || j.has_cover ? `<button class="ghost" id="al-clear" style="padding:3px 9px;font-size:12px" title="Wrong album? Remove it: players show the letter tile">Remove</button>` : ""}</div>
+    <div>Singer's country: ${land}</div>
+    <div class="row" style="gap:6px;margin-top:5px;flex-wrap:wrap"><button class="ghost" id="al-look" style="padding:3px 9px;font-size:12px" title="Search the iTunes catalogue and MusicBrainz again for this song's album and cover">↻ Look up again</button><button class="ghost" id="al-edit" style="padding:3px 9px;font-size:12px">Edit</button><button class="ghost" id="al-land" style="padding:3px 9px;font-size:12px" title="Where the singer is from. It decides the comic style Encore shows the song in">Country</button>${shown || j.has_cover ? `<button class="ghost" id="al-clear" style="padding:3px 9px;font-size:12px" title="Wrong album? Remove it: players show the letter tile">Remove</button>` : ""}</div>
     <div id="al-form" class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap" hidden><input id="al-album" class="rn" placeholder="Album" value="${esc(shown ? m.album || "" : "")}"><input id="al-year" class="rn" placeholder="Year" style="width:70px" value="${shown && m.year ? m.year : ""}"><input id="al-genre" class="rn" placeholder="Genre" style="width:120px" value="${esc(shown ? m.genre || "" : "")}"><button class="ghost" id="al-save" style="padding:5px 10px;font-size:13px">Save</button></div>
+    <div id="al-landform" class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap" hidden><input id="al-country" class="rn" placeholder="SE" maxlength="2" style="width:64px;text-transform:uppercase" value="${esc(m.country || "")}" aria-label="Where the singer is from, two letters" title="Two letters, like SE or JP. Empty: looked up by itself"><button class="ghost" data-land="all" style="padding:5px 10px;font-size:13px">Save for all their songs</button><button class="ghost" data-land="one" style="padding:5px 10px;font-size:13px">Only this song</button></div>
   </div></div>`;
 }
+const COUNTRIES = window.Intl && Intl.DisplayNames ? new Intl.DisplayNames(["en"], {type: "region"}) : null;
+function countryName(c) { try { return `${COUNTRIES.of(c)} (${c})`; } catch (e) { return c; } }
 function wireAlbum(id) {
   const go = async (body, msg) => {
     try { const r = await api(`/api/jobs/${id}/album`, {method: "POST", body: JSON.stringify(body)}); toast(msg(r)); if (currentJob === id) openJob(id); }
@@ -995,12 +1000,15 @@ function wireAlbum(id) {
   if ($("#al-look")) $("#al-look").onclick = () => { $("#al-look").disabled = true; $("#al-look").textContent = "Looking…"; go({action: "lookup"}, r => r.album_meta.status === "found" ? `Found: ${r.album_meta.album || "an album"}` : "Nothing found"); };
   if ($("#al-clear")) $("#al-clear").onclick = () => go({action: "clear"}, () => "Album removed");
   if ($("#al-edit")) $("#al-edit").onclick = () => { $("#al-form").hidden = !$("#al-form").hidden; };
+  if ($("#al-land")) $("#al-land").onclick = () => { $("#al-landform").hidden = !$("#al-landform").hidden; };
+  document.querySelectorAll("[data-land]").forEach(b => b.onclick = () => go({action: "country", country: $("#al-country").value.trim().toUpperCase() || null, all: b.dataset.land === "all"},
+    r => r.album_meta.country ? `Country: ${countryName(r.album_meta.country)}` : "Country: not known"));
   if ($("#al-save")) $("#al-save").onclick = () => go({action: "set", album: $("#al-album").value, year: $("#al-year").value, genre: $("#al-genre").value}, () => "Album saved");
 }
 // The song's comic pictures (prints.py): what Encore shows of it on the TV. Hidden while the studio makes none.
 const PR = {};   // song -> its pictures as last heard
 function printHtml(id, p) {
-  const r = p.print, src = k => `/api/jobs/${esc(id)}/print/${k}?v=${r ? esc(r.rev) : 0}`, named = {hand: "set by hand", list: "known", musicbrainz: "MusicBrainz"}[p.country_from];
+  const r = p.print, src = k => `/api/jobs/${esc(id)}/print/${k}?v=${r ? esc(r.rev) : 0}`;
   const frames = Array.from({length: p.frames}, (_, n) => `<button class="prframe${r && r.frame === n ? " on" : ""}" data-prframe="${n}" aria-pressed="${!!(r && r.frame === n)}" title="${r && r.frame === n ? "The large picture now" : "Take this frame"}"><img src="/api/jobs/${esc(id)}/print/frame-${n}?v=${esc(r.rev)}" alt="Frame ${n + 1}" loading="lazy"></button>`).join("");
   const styles = `<option value="">By itself (${esc((p.styles.find(s => s.id === p.auto) || {}).name || p.auto)})</option>` + p.styles.filter(s => s.id !== p.auto || p.hand.style === s.id).map(s => `<option value="${esc(s.id)}"${p.hand.style === s.id ? " selected" : ""}>${esc(s.name)}</option>`).join("");
   return `<div class="row" style="justify-content:space-between"><span><b>Picture on the TV</b> <span class="hint">what Encore shows of this song, drawn like the comics of the singer's country</span></span><span class="hint" data-prsay>${p.busy ? '<span class="spinner"></span> Being made…' : p.error ? `Couldn't be made: ${esc(p.error)}` : r && p.weak ? "This one may be hard to read: try another frame" : ""}</span></div>
@@ -1008,7 +1016,6 @@ function printHtml(id, p) {
       : `<p class="hint">${p.off ? "Removed: Encore shows the cover instead." : "No picture yet: Encore shows the cover instead."}</p>`}
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${r ? `<button class="ghost sm" data-pr="next">Another frame</button>` : `<button class="ghost sm" data-pr="make">Make the picture</button>`}
       <select data-prstyle class="dispsel" style="width:auto;max-width:100%" aria-label="Comic style" title="The comic style it's drawn in; by itself: the one of the singer's country">${styles}</select>
-      <input data-prland class="rn" value="${esc(p.country || "")}" placeholder="Country" maxlength="2" style="width:74px;text-transform:uppercase" aria-label="Where the singer is from, two letters" title="Where the singer is from, two letters (SE, JP…). It decides the comic style of all their songs."><button class="ghost sm" data-pr="land">Save country</button>${named ? `<span class="hint">${named}</span>` : ""}
       ${r ? `<button class="ghost sm" data-pr="remove" style="margin-left:auto" title="Encore shows the cover instead">Remove</button>` : ""}</div>`;
 }
 async function changePrint(id, body) {
@@ -1028,8 +1035,7 @@ async function loadPrint(id, p) {
     catch (e) { toast(e.message); if (currentJob === id) loadPrint(id, p); }
   };
   box.querySelectorAll("[data-prframe]").forEach(b => b.onclick = () => go({action: "frame", frame: +b.dataset.prframe}));
-  const on = {next: () => go({action: "frame", frame: "next"}), make: () => go({action: "make"}), remove: () => go({action: "remove"}, "Picture removed"),
-    land: () => go({action: "country", country: box.querySelector("[data-prland]").value.trim().toUpperCase() || null}, "Saved")};
+  const on = {next: () => go({action: "frame", frame: "next"}), make: () => go({action: "make"}), remove: () => go({action: "remove"}, "Picture removed")};
   box.querySelectorAll("[data-pr]").forEach(b => b.onclick = on[b.dataset.pr]);
   box.querySelector("[data-prstyle]").onchange = e => go({action: "style", style: e.target.value || null});
   if (p.busy) setTimeout(() => { if (currentJob === id) loadPrint(id); }, 4000);

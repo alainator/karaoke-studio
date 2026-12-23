@@ -76,6 +76,8 @@
     }
     const curve = function (v) { const t = cl((v * 255 - lev.lo) / (lev.hi - lev.lo), 0, 1); return t / (lev.bend * (1 - t) + 1); };
 
+    const grey = lev.grey || 0, lifted = function (l, a) { const v = curve(l); return D.TONED ? Math.min(v, G.most(a[0], a[1], a[2], l, u.uTone, grey)) : v; };
+
     // tables, dots, paper
     const kind = p.table ? p.table.kind : 0, lut = kind === 3 ? G.lut3(look, turn) : kind ? G.lut1(look, turn, p.keys, T.soft) : null, size = /strokes/.test(p.keys.join()) ? 512 : 256, tile = D.TILE ? G.tile(p.keys, scale, size) : null, sharp = [0, 1, 2, 3].map(function (k) { return p.period ? 1 + Math.max(1.1, (p.period[k] || p.period[0]) * scale * 0.5) : 2; });
     if (D.NOISE && !paper) paper = G.paperNoise();
@@ -123,11 +125,11 @@
 
         // ink on paper
         if (D.LIGHT) {
-          const l = curve(l0); light1(l, 0, Q); let ink = D.PATTERN || D.PATTERNS ? inked(Q[3], tile[ti] / 255, sharp[0]) : Q[3];
+          const l = lifted(l0, area); light1(l, 0, Q); let ink = D.PATTERN || D.PATTERNS ? inked(Q[3], tile[ti] / 255, sharp[0]) : Q[3];
           if (D.PATTERNS) { light1(l, 1, P); for (let k = 0; k < 4; k++) ink = Math.max(ink, inked(P[k], tile[ti + k] / 255, sharp[k])); }
           ink *= relief; for (let k = 0; k < 3; k++) col[k] = u.uPaper[k] + (Q[k] - u.uPaper[k]) * ink;
         } else if (D.CUT) {
-          const l = curve(l0); let ink = cl((u.uCut[0] - l) * T.solid + 0.5, 0, 1);
+          const l = lifted(l0, area); let ink = cl((u.uCut[0] - l) * T.solid + 0.5, 0, 1);
           if (D.STROKES) {
             const g0 = B[0][x] - B[4][x], g1 = B[1][x] - B[5][x], g2 = B[2][x] - B[6][x], g3 = B[3][x] - B[7][x], gx = g0 + (g1 - g3) * 0.7071, gy = g2 + (g1 + g3) * 0.7071, X = gx * gx - gy * gy, Y = 2 * gx * gy + 0.004;
             way[0] = Math.max(X, 0); way[1] = Math.max(Y, 0); way[2] = Math.max(-X, 0); way[3] = Math.max(-Y, 0); const top = Math.max(way[0], way[1], way[2], way[3]); let s = 0, w = 0; for (let k = 0; k < 4; k++) { const f = Math.pow(way[k] / top, 16); s += f * tile[ti + k] / 255; w += f; }
@@ -143,7 +145,7 @@
           for (let k = 0; k < 3; k++) { let q = 0; for (let e = 0; e < 3; e++) q += u.uCover[e] * cl((u.uSteps[e] - v3[k]) * 18 + 0.5, 0, 1); if (!D.TINTS) q = inked(q, tile[ti + k] / 255, sharp[0]); const m = u["uInk" + k]; for (let e = 0; e < 3; e++) col[e] *= 1 + (m[e] - 1) * q; }
           mix(u.uInk, cl((u.uBelow - ch) * T.solid + 0.5, 0, 1) * relief);
         } else {
-          const al = area[0] * L[0] + area[1] * L[1] + area[2] * L[2], k0 = curve(al) / Math.max(al, 0.02), own = D.SKIN ? k0 + (1 - k0) * bare(area[0], area[1], area[2]) : k0; table(area[0] * own, area[1] * own, area[2] * own); bareInk = Q[3];
+          const al = area[0] * L[0] + area[1] * L[1] + area[2] * L[2], k0 = lifted(al, area) / Math.max(al, 0.02), own = D.SKIN ? k0 + (1 - k0) * bare(area[0], area[1], area[2]) : k0; table(area[0] * own, area[1] * own, area[2] * own); bareInk = Q[3];
           if (D.COVER) { const ink = D.PATTERN ? inked(Q[3], tile[ti] / 255, sharp[0]) : Q[3]; for (let k = 0; k < 3; k++) col[k] = u.uPaper[k] + (Q[k] - u.uPaper[k]) * ink; } else for (let k = 0; k < 3; k++) col[k] = Q[k];
           if (D.DOTS) mix(u.uPaper, (1 - inked(u.uDots[0], tile[ti] / 255, sharp[0])) * u.uDots[1]);
           if (D.BLACK) mix(u.uInk, cl((u.uBelow - Math.max(al, area[0] * 0.299 + area[1] * 0.587 + area[2] * 0.114) * k0) * T.solid + 0.5, 0, 1) * relief);

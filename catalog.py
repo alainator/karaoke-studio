@@ -15,7 +15,8 @@ Name.words.json next to each published song.
               versions of one song share it), "words": "<base>.words.json" or null, "lines": n, "first": seconds,
               "job_deleted": true (only on songs whose studio job was deleted while the files stayed),
               "album", "year" (int), "genre": the song's album (albummeta.py; null when unknown), "cover":
-              "<base>.cover.jpg" (its cover art next to the video) or null, "loudness" (song and versions): {"v": 1,
+              "<base>.cover.jpg" (its cover art next to the video) or null, "country": the singer's, two letters, or
+              null (country.py), "loudness" (song and versions): {"v": 1,
               "lufs", "peak_db", "mix_lufs", "mix_peak_db"} or null (the sound's loudness, to even out song volumes:
               loudness.py),
               version 2 adds: "pitch": "<base>.pitch.json" or null (the sung melody, pitch.py), "plays": n and
@@ -23,8 +24,7 @@ Name.words.json next to each published song.
               that reports them: Encore), "vocals": "<base>.vocals.m4a" or null (the
               separated lead vocal on the video's timeline, trims applied, for guide vocals: guidevocals.py)
               and with KARAOKE_PRINTS=1: "print": the record of the song's comic pictures in <library>/prints/ or null
-              (prints.py), "no": the song's number, which never changes, or null, "country": the singer's, two letters,
-              or null (country.py)}
+              (prints.py), "no": the song's number, which never changes, or null}
       The contract with players (contract/ENCORE-STUDIO.md, contract/schemas/catalog.schema.json) says which changes
       are allowed: additive only; players ignore fields they don't know.
 
@@ -44,6 +44,7 @@ atomic (a temporary file then rename) and never raises out of refresh(): a failu
 import json, os, shutil, re, threading, time, unicodedata
 
 import config as C
+import country
 import loudness
 
 from assgen import MEMBER_RGB, MODES, SINGER_FILL, TOGETHER_FILL, load_cast, load_lines
@@ -290,7 +291,7 @@ def album_fields(job_dir, job, mv_dir, base):
     m = job.get("album_meta") or {}
     shown = m.get("status") in ALBUM_SHOWN
     return {"album": m.get("album") if shown else None, "year": m.get("year") if shown else None,
-            "genre": m.get("genre") if shown else None, "cover": _cover(job_dir, mv_dir, base, m)}
+            "genre": m.get("genre") if shown else None, "cover": _cover(job_dir, mv_dir, base, m), "country": country.of_job(job)[0]}
 
 
 def _lyrics(mv_dir, base):
@@ -307,11 +308,10 @@ def printed(lib_dir):
     return prints.read_index(os.path.join(lib_dir, prints.LIB_DIR))
 
 
-def print_fields(song_id, artist, lib_dir, pr):
-    import country, prints   # noqa: E401
+def print_fields(song_id, lib_dir, pr):
+    import prints
     rec = pr["songs"].get(song_id)
-    return {"print": rec if prints.whole(os.path.join(lib_dir, prints.LIB_DIR), rec) else None, "no": pr["numbers"].get(song_id),
-            "country": country.known(artist)[0]}
+    return {"print": rec if prints.whole(os.path.join(lib_dir, prints.LIB_DIR), rec) else None, "no": pr["numbers"].get(song_id)}
 
 
 def print_files(song):
@@ -369,7 +369,7 @@ def entry_for(job_dir, job, lib_dir, mv_dir, pr=None):
             "words": base + WORDS_EXT if os.path.isfile(os.path.join(mv_dir, base + WORDS_EXT)) else None,
             "lines": n, "first": first, "pitch": _pitch(mv_dir, base), "plays": 0, "last_played": None,
             "vocals": _vocals(mv_dir, base), "loudness": loud, **album_fields(job_dir, job, mv_dir, base),
-            **(print_fields(job.get("id") or os.path.basename(job_dir), job.get("artist"), lib_dir, pr) if pr is not None else {})}
+            **(print_fields(job.get("id") or os.path.basename(job_dir), lib_dir, pr) if pr is not None else {})}
 
 
 def build(jobs_dir, lib_dir, mv_dir, old=None, log=None, plays=None):
@@ -416,8 +416,9 @@ def build(jobs_dir, lib_dir, mv_dir, old=None, log=None, plays=None):
                                for v in o.get("versions", []) if os.path.isfile(os.path.join(folder, v.get("base", "") + ".mp4"))],
                      pitch=_pitch(folder, o["base"]), vocals=_vocals(folder, o["base"]),
                      words=o["base"] + WORDS_EXT if os.path.isfile(os.path.join(folder, o["base"] + WORDS_EXT)) else None)
+            o["country"] = country.known(o.get("artist"))[0] or country.valid(o.get("country"))
             if pr is not None:
-                o.update(print_fields(o.get("id"), o.get("artist"), lib_dir, pr))
+                o.update(print_fields(o.get("id"), lib_dir, pr))
             if o["lyrics"]["default_mode"] not in o["lyrics"]["modes"]:
                 o["lyrics"]["default_mode"] = next(iter(o["lyrics"]["modes"]), None)
             songs.append(o)

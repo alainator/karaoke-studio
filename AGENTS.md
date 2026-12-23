@@ -128,8 +128,9 @@ with the reason on its page and in `ks show` ("held: ..."). Its ⚠ lines stay f
 When the Studio draws comic pictures (`KARAOKE_PRINTS=1`), `GET /api/jobs/<id>/print` says which it has: the large picture
 (`/print/card` to look at it), the chosen frames as filmed (`/print/frame-0` to `-4`), the styles that fit the song and
 the singer's country. `POST /api/jobs/<id>/print` with `{"action": "frame", "frame": 0..4 | "next"}` takes another frame,
-`{"action": "style", "style": id | null}` another style, `{"action": "country", "country": "SE"}` corrects where the singer is
-from, for all their songs (scope `edit`). `GET /api/prints/weak` lists the ones a person should look at. Change a
+`{"action": "style", "style": id | null}` another style, and `POST /api/jobs/<id>/album` with
+`{"action": "country", "country": "SE", "all": true | false}` corrects where the singer is from, for all their songs or only this
+one (scope `edit`; a correction lasts). `GET /api/prints/weak` lists the ones a person should look at. Change a
 picture only when you were asked to, or when it plainly shows nothing; a style is a matter of taste: leave it to people.
 
 ## Verifying by ear and by picture

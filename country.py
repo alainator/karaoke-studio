@@ -89,6 +89,25 @@ def known(artist):
     return None, None
 
 
+def of_job(job):
+    """A song's country and where it's from: what a person set for this one song ("song"), else what is known about its singer now
+    ("hand": set for all their songs, "musicbrainz"), else what was kept with the job when it was looked up."""
+    m = job.get("album_meta") or {}
+    c, src = valid(m.get("country")), m.get("country_from")
+    if c and src == "song":
+        return c, src
+    now, by = known(job.get("artist"))
+    return (now, by) if now else (c, src if c else None)
+
+
+def keep_with(job, meta, lookup=False):
+    """The country in a job's album_meta (`country`, `country_from`), as of_job() has it; lookup: asks MusicBrainz once when nothing is known."""
+    if lookup and of_job(dict(job, album_meta=meta))[0] is None:
+        country_of(job.get("artist"), True, (job.get("result") or {}).get("lang") or job.get("lang"))
+    meta["country"], meta["country_from"] = of_job(dict(job, album_meta=meta))
+    return meta
+
+
 def _get(url, timeout=15):
     r = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
     with urllib.request.urlopen(r, timeout=timeout) as f:

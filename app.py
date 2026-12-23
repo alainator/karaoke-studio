@@ -208,7 +208,25 @@ def update_catalog():
 
 # ---- album, year, genre and cover (albummeta.py): looked up once per song, editable on the song page ----
 # job["album_meta"]: {"status": "found" | "none" (nothing matched) | "hand" (set on the song page) | "cleared",
-#                     "album", "year", "genre", "source", "ref", "at", "by"}; the picture is the job's cover.jpg.
+#                     "album", "year", "genre", "source", "ref", "at", "by",
+#                     "country": the singer's, two letters or null, "country_from": "song" (set by a person for this song),
+#                     "hand" (set by a person for the singer), "musicbrainz" or null}; the picture is the job's cover.jpg.
+# What a person set stays: no lookup writes over it (country.py).
+def _with_country(old, meta):
+    return dict(meta, **{k: (old or {}).get(k) for k in ("country", "country_from")})
+
+
+def country_lookup(jid):
+    """The singer's country, kept with the song (blocking: may ask MusicBrainz once per singer)."""
+    job = load(jid)
+    country.keep_with(job, dict(job.get("album_meta") or {}), True)
+    with lock:
+        job = load(jid)
+        meta = job["album_meta"] = country.keep_with(job, dict(job.get("album_meta") or {}))
+        save(jid, job)
+    return meta
+
+
 def _is_image(b):
     return bool(b) and (b[:3] == b"\xff\xd8\xff" or b[:8] == b"\x89PNG\r\n\x1a\n")
 
@@ -223,21 +241,20 @@ def album_lookup(jid, by="studio"):
         meta.update(album=m.get("album"), year=m.get("year"), genre=m.get("genre"), source=m.get("cover_source") or m.get("source"), ref=m.get("ref"))
     with lock:
         job = load(jid)
-        if (job.get("album_meta") or {}).get("status") == "hand" and by == "studio":
-            return job["album_meta"]          # (set by hand meanwhile: keep it)
-        if m and _is_image(m.get("cover")):
-            with open(cover + ".part", "wb") as f:
-                f.write(m["cover"])
-            os.replace(cover + ".part", cover)
-        elif os.path.exists(cover):
-            os.remove(cover)
-        job["album_meta"] = meta
-        save(jid, job)
-    return meta
+        if (job.get("album_meta") or {}).get("status") != "hand" or by != "studio":   # (set by hand meanwhile: that stays)
+            if m and _is_image(m.get("cover")):
+                with open(cover + ".part", "wb") as f:
+                    f.write(m["cover"])
+                os.replace(cover + ".part", cover)
+            elif os.path.exists(cover):
+                os.remove(cover)
+            job["album_meta"] = _with_country(job.get("album_meta"), meta)
+            save(jid, job)
+    return country_lookup(jid)
 
 
 def album_fill():
-    """Every made song without album details yet, one at a time (the sources' own pace), then the catalog."""
+    """Every made song without album details or a country yet, one at a time (the sources' own pace), then the catalog."""
     time.sleep(45)
     n = 0
     for jid in sorted(os.listdir(JOBS)) if os.path.isdir(JOBS) else []:
@@ -245,10 +262,11 @@ def album_fill():
             job = load(jid)
         except Exception:
             continue
-        if job.get("status") != "done" or job.get("album_meta"):
+        have = job.get("album_meta")
+        if job.get("status") != "done" or have and "country" in have:
             continue
         try:
-            album_lookup(jid)
+            country_lookup(jid) if have else album_lookup(jid)
             n += 1
         except Exception:
             log.exception("album: lookup failed for %s", jid)
@@ -2956,6 +2974,9 @@ async def rename(jid: str, req: Request):
         if old and os.path.exists(f"{MV_DIR}/{old}.mp4"):  # it renames files in the library too
             _agent_refuse(actor, "publish", "renaming a published song (its files in the library change too)")
         _edited(jid, job, actor, f"renamed to {artist} - {title}")
+        if country.key(artist) != country.key(job.get("artist")) and (job.get("album_meta") or {}).get("country_from") != "song":
+            for k in ("country", "country_from"):      # (another singer: looked up again)
+                (job.get("album_meta") or {}).pop(k, None)
         job.update(artist=artist, title=title)
         new = final_base(job)
         moved = False
@@ -4049,10 +4070,35 @@ def job_cover(jid: str):
     return FileResponse(p, media_type="image/png" if open(p, "rb").read(4) == b"\x89PNG" else "image/jpeg", headers={"Cache-Control": "no-cache"})
 
 
+def set_country(jid, c, everywhere=True):
+    """A person says where the singer is from: for all songs of this name, or only for this one. Empty: what's known by itself again."""
+    c = str(c or "").strip().upper() or None
+    if c and not country.valid(c):
+        raise HTTPException(400, "a country is two letters, like SE or JP")
+    with lock:
+        job = load(jid)
+        meta = dict(job.get("album_meta") or {}, country=None, country_from=None)
+        if everywhere:
+            country.set_country(job.get("artist"), c)
+        elif c:
+            meta.update(country=c, country_from="song")
+        job["album_meta"] = country.keep_with(job, meta)
+        save(jid, job)
+    if not job["album_meta"]["country"] and C.ALBUM_LOOKUP:
+        job["album_meta"] = country_lookup(jid)
+    if everywhere:
+        for j in job_index():      # (their other songs: another style, so other pictures)
+            if j["id"] != jid and j.get("published") and country.key(j.get("artist")) == country.key(job.get("artist")):
+                prints_later(j["id"])
+    return job["album_meta"]
+
+
 @app.post("/api/jobs/{jid}/album")
 async def job_album(jid: str, req: Request):
     """{"action": "lookup"} looks it up again; {"action": "clear"} removes the album and cover (players show the
-    letter tile); {"action": "set", "album", "year", "genre"} sets them by hand (the cover stays)."""
+    letter tile); {"action": "set", "album", "year", "genre"} sets them by hand (the cover stays); {"action": "country",
+    "country": "SE" | null, "all": true | false} says where the singer is from, for all their songs or only for this one
+    (null: by itself again). It decides the comic style of a song's pictures, here and in Encore."""
     check_origin(req)
     b = await req.json()
     actor = agents.actor_of(req)
@@ -4065,7 +4111,7 @@ async def job_album(jid: str, req: Request):
         with lock:
             job = load(jid)
             if a == "clear":
-                meta = {"status": "cleared", "at": round(time.time()), "by": who}
+                meta = _with_country(job.get("album_meta"), {"status": "cleared", "at": round(time.time()), "by": who})
                 if os.path.exists(job_path(jid, "cover.jpg")):
                     os.remove(job_path(jid, "cover.jpg"))
             else:
@@ -4076,8 +4122,10 @@ async def job_album(jid: str, req: Request):
                             year=int(y) if y else None, genre=str(b.get("genre") or "").strip()[:80] or None, at=round(time.time()), by=who)
             job["album_meta"] = meta
             save(jid, job)
+    elif a == "country":
+        meta = await asyncio.to_thread(set_country, jid, b.get("country"), b.get("all") is not False)
     else:
-        raise HTTPException(400, "action: lookup, clear or set")
+        raise HTTPException(400, "action: lookup, clear, set or country")
     if load(jid).get("published"):
         await asyncio.to_thread(update_catalog)
         prints_later(jid)   # (the year may lead to another style)
@@ -4149,7 +4197,7 @@ def print_song_of(jid, job, lookup=False):
     title, orig = catalog.shown_titles(job)
     lang, m = (job.get("result") or {}).get("lang") or job.get("lang"), job.get("album_meta") or {}
     return {"id": jid, "title": title, "title_orig": orig, "lang": lang, "year": m.get("year") if m.get("status") in catalog.ALBUM_SHOWN else None,
-            "country": country.country_of(job.get("artist"), lookup and C.ALBUM_LOOKUP, lang)}
+            "country": country.of_job(job)[0] or country.country_of(job.get("artist"), lookup and C.ALBUM_LOOKUP, lang)}
 
 
 def print_song(jid, again=False, **want):
@@ -4194,7 +4242,7 @@ def print_view(jid):
     if not C.PRINTS:
         return {"on": False}
     rec, S = print_record(jid), comicpage.Styles()
-    song, (c, src) = print_song_of(jid, job), country.known(job.get("artist"))
+    song, (c, src) = print_song_of(jid, job), country.of_job(job)
     film = (rec or {}).get("film") or {}
     return {"on": True, "busy": jid in _PRINT["order"] or _PRINT["current"] == jid, "error": _PRINT["failed"].get(jid), "off": bool(job.get("no_print")),
             "print": prints.public(rec) if rec else None, "hand": (rec or {}).get("hand") or {}, "weak": bool((rec or {}).get("weak")),
@@ -4233,7 +4281,7 @@ def job_print_file(jid: str, kind: str):
 async def change_print(jid: str, req: Request):
     """{"action": "make"} prints the song (again); {"action": "frame", "frame": 0..4 | "next"} takes another frame for the
     large picture; {"action": "style", "style": id | null} another style (null: by itself); {"action": "country", "country":
-    "SE" | null} says where the singer is from, for all their songs; {"action": "fine"} takes it off the list of pictures to
+    "SE" | null} the same as in /album, for all their songs; {"action": "fine"} takes it off the list of pictures to
     look at; {"action": "remove"} takes the pictures away. Answers like GET, once it's done (some seconds)."""
     check_origin(req)
     b = await req.json()
@@ -4255,10 +4303,7 @@ async def change_print(jid: str, req: Request):
             raise HTTPException(400, "no such style")
         want["style"] = s
     elif a == "country":
-        try:
-            country.set_country(job.get("artist"), b.get("country") or None)
-        except ValueError as e:
-            raise HTTPException(400, str(e))
+        await asyncio.to_thread(set_country, jid, b.get("country"), b.get("all") is not False)
     elif a == "fine":
         def fine():
             with _PRINT["one"]:
@@ -4365,7 +4410,7 @@ def do_publish(jid, remove, actor):
     loudness_later(jid, base)
     prints_later(jid)
     if C.ALBUM_LOOKUP and not job.get("album_meta"):   # a newly published song: its album and cover, then the catalog
-        threading.Thread(target=lambda: (album_lookup(jid), update_catalog()), daemon=True).start()
+        threading.Thread(target=lambda: (album_lookup(jid), update_catalog(), prints_later(jid)), daemon=True).start()
     msg = "published"
     twins = published_twins(job, base)
     if twins:
