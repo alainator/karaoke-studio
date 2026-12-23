@@ -782,7 +782,7 @@ def summary(job):
                         "choices": [{"value": c, "label": hanzi.LABELS[c]} for c in hanzi.CHOICES],
                         "available": hanzi.available(),
                         "title_orig": catalog.shown_title_orig(job, orig) if orig else None}
-    out["album_meta"] = job.get("album_meta")              # album, year, genre (albummeta.py); its cover: /cover
+    out["album_meta"] = country.keep_with(job, dict(job["album_meta"])) if job.get("album_meta") else None   # album, year, genre (albummeta.py), country (country.py); its cover: /cover
     out["has_cover"] = os.path.exists(job_path(job["id"], "cover.jpg"))
     return out
 
