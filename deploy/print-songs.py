@@ -145,7 +145,7 @@ def print_all(R):
                     return
                 hand, t = R.wish(e["id"]), time.time()
                 try:
-                    rec = R.one(e, lands[e.get("artist") or ""], pen, hand.get("frame"), hand.get("style"))
+                    rec = R.one(e, land[e["id"]], pen, hand.get("frame"), hand.get("style"))
                     said = f"{rec['page']:10s} {rec['style']:18s} {'face' if rec['face'] else '----'} like {rec['like']:.2f}{' WEAK' if rec['weak'] else ''} {rec['bytes'] // 1024:4d} KB"
                 except Exception as x:      # noqa: BLE001  (one bad film doesn't stop the others)
                     R.failed[e["id"]] = str(x)[:200]

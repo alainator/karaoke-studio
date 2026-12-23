@@ -386,6 +386,7 @@ class Tool(unittest.TestCase):
             film(os.path.join(mv, base + ".mp4"), size="320x180", src=("testsrc2", "testsrc", "smptebars")[i])
             cls.songs.append({"id": f"2027010{i + 1}-000000-song-{i + 1}", "artist": artist, "title": title, "title_orig": None, "lang": lang, "folder": "Music Videos",
                               "base": base, "plays": plays, "published": 1000 + i, "year": 2000})
+        cls.songs[2]["country"] = "JP"      # (a person said so for this song: it counts more than what is known about the singer)
         json.dump({"version": 2, "songs": cls.songs}, open(os.path.join(cls.lib, "catalog.json"), "w"))
 
     def run_tool(self, *args, out=None, start=False):
@@ -422,6 +423,7 @@ class Tool(unittest.TestCase):
         self.assertIn(f"{3 - len(d['songs'])} to print", r.stdout, r.stderr)
         first = P.read_index(out)
         self.assertEqual(len(first["songs"]), 3)
+        self.assertEqual([first["songs"][x["id"]]["country"] for x in self.songs], [None, None, "JP"])
         self.assertIn("0 to print", self.run_tool().stdout)                          # (all there: nothing to do)
         # another frame, another style, by itself again, taken away
         sid = self.songs[0]["id"]
