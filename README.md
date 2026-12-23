@@ -27,6 +27,7 @@ Type `Artist - Title` (or paste a YouTube link). The studio finds the music vide
 - **Shares the GPU.** A song waits until the card has room (it says who holds it: Ollama, a game…), and pauses when another program needs the card, then carries on where it was; songs made by hand and party requests go before an import's.
 - **Party auto-make.** With your OK (per linked player), a party's request for a missing song is found, made and published by the studio in a few minutes, picked the way the Make page picks; songs below a quality floor wait for a look, and quick makes are marked until someone checks them.
 - **Keeps the library tidy.** *Remove from the library…* (a song's page, or any song in the Library tab) deletes exactly that song's files, its versions' too, and keeps the studio copy to publish again; *Refresh library* rebuilds the players' catalog after files were added or removed by hand and says what changed (`ks remove-from-library`, `ks refresh-library`).
+- **Draws every song a picture.** Frames of the song's own video, chosen by rule (sharp, bright, a face if there is one) and drawn once like a page from the comics of the singer's country: manga dots for Japan, a tidy album page for France, a woodcut or a photo story elsewhere. Encore shows them on the TV before you sing. A picture came out badly? *Another frame* on the song's page, or go through *Pictures to look at* on the Review tab. Off until you turn it on (`KARAOKE_PRINTS=1`; see *Players*).
 - **Made for Encore.** Link the Encore party app (or any player that speaks [the contract](contract/ENCORE-STUDIO.md)): guests' song requests land in a Requests list, lyric flags from the party mark the lines to fix, and what was sung counts in the Library. Each published song also gets its sung melody (`.pitch.json`, with the instrumental's loudness) for singing scores and its separated vocals (`.vocals.m4a`) for guide vocals; the studio can also score whether a singer sang the words, and the Library shows each song's best grade.
 
 ## Languages
@@ -192,6 +193,18 @@ with the vocals; ffmpeg, about 2 s on the CPU) into the catalog (`loudness`), so
 without the files changing. For songs published before: `python -I deploy/write-loudness.py --dry`, then without
 `--dry` (measured songs are skipped; it stops while a song is being made).
 
+**Comic pictures** (`KARAOKE_PRINTS=1` in `.env`; off by default, and then nothing changes in the library). After a song is
+published the studio draws its pictures in the background, never while a song is being made: about 10 s on the processor, no
+graphics card, about 0.3 MB a song. They go to `prints/` in the library, one flat folder with an index, `prints.json`, and
+the song's catalog entry gets `print` (which pictures there are and how they belong together), `no` (its number, the
+same on every player) and `country` (contract §1.2). A player that doesn't know them ignores them. Which style a song gets
+follows the singer's country, then the song's language and year. The country comes from
+MusicBrainz: asked once per singer, only with the name, and only while `ALBUM_LOOKUP` is on; you can correct it on the
+song's page. Songs published before get theirs one after the other while the studio has nothing else to do; all at once does
+`deploy/print-songs.py` (740 songs in about 15 minutes with nine workers; its head says how), into a folder of its own or
+into the library with `--into-library`. What draws them, and under which licences, stands in
+[`comics/README.md`](comics/README.md).
+
 **Networking (Docker).** Encore reaches the studio over a private network that only the two containers join:
 ```yaml
 # in both compose files
@@ -279,6 +292,7 @@ melody, cut at each word, a 40 ms beat grid with no tempo guessing; a word the S
 - LRCLIB is a free community service; please keep `STUDIO_USER_AGENT` meaningful.
 - The lyric renderer is [JavascriptSubtitlesOctopus](https://github.com/libass/JavascriptSubtitlesOctopus).
 - Lyrics come from [LRCLIB](https://lrclib.net) and [kara.moe](https://kara.moe) (Karaoke Mugen). Romanization uses [uroman](https://github.com/isi-nlp/uroman), [cutlet](https://github.com/polm/cutlet), [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) and [ToJyutping](https://github.com/CanCLID/ToJyutping). Traditional / simplified Chinese characters use [OpenCC](https://github.com/BYVoid/OpenCC)'s dictionaries via [opencc-python-reimplemented](https://github.com/yichen0831/opencc-python) (Apache-2.0). The lyrics are set in [Noto Sans](https://notofonts.github.io) (SIL Open Font License), in the cuts the song's letters need, embedded in the subtitle file; each font is downloaded once and checked by its SHA-256 (`fonts.py`). The web app uses [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (SIL Open Font License; licence files in `static/fonts/`), the same as Encore.
+- The comic pictures find faces with [YuNet](https://github.com/opencv/opencv_zoo) (MIT) and set Japanese and Chinese titles in [Dela Gothic One](https://github.com/syakuzen/DelaGothic) (SIL Open Font License); see [`comics/README.md`](comics/README.md).
 
 ## License
 

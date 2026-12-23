@@ -231,6 +231,18 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
 #imptext { width: 100%; min-height: 160px; border-radius: var(--r-s); padding: 10px; font-size: 15px; }
 .impbar { position: sticky; bottom: 0; margin-top: 14px; padding: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .appbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.appbar:empty{display:none}
+/* a song's comic pictures: the large one, the one in lists, the frames to choose from */
+.prpics { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.prbig { width: 380px; max-width: 100%; aspect-ratio: 16/9; border-radius: 4px; background: #130708; }
+.prside { flex: 1 1 280px; min-width: 0; }
+.prrow { display: block; width: 260px; max-width: 100%; box-sizing: border-box; background: #130708; }
+.prframes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.prframe { padding: 0; border: 3px solid transparent; border-radius: 6px; background: none; line-height: 0; overflow: hidden; }
+.prframe img { width: 106px; height: 60px; object-fit: cover; }
+.prframe.on { border-color: #ffb020; }
+.prcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin: 10px 0; }
+.prcard img { width: 100%; aspect-ratio: 16/9; border-radius: 4px; background: #130708; }
+.prcard .t { font-weight: 700; margin-top: 4px; } .prcard .m { font-size: var(--fs-s); color: var(--muted); margin-bottom: 4px; }
 </style>
 </head>
 <body>
@@ -312,6 +324,7 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
       <div class="hint" id="rvnow"></div>
     </div>
     <div class="reqs" id="rvlist"></div>
+    <div id="rvprints" class="ctl" style="margin:16px 0 0" hidden></div>
   </section>
 
   <section id="v-players" class="view">
@@ -984,6 +997,43 @@ function wireAlbum(id) {
   if ($("#al-edit")) $("#al-edit").onclick = () => { $("#al-form").hidden = !$("#al-form").hidden; };
   if ($("#al-save")) $("#al-save").onclick = () => go({action: "set", album: $("#al-album").value, year: $("#al-year").value, genre: $("#al-genre").value}, () => "Album saved");
 }
+// The song's comic pictures (prints.py): what Encore shows of it on the TV. Hidden while the studio makes none.
+const PR = {};   // song -> its pictures as last heard
+function printHtml(id, p) {
+  const r = p.print, src = k => `/api/jobs/${esc(id)}/print/${k}?v=${r ? esc(r.rev) : 0}`, named = {hand: "set by hand", list: "known", musicbrainz: "MusicBrainz"}[p.country_from];
+  const frames = Array.from({length: p.frames}, (_, n) => `<button class="prframe${r && r.frame === n ? " on" : ""}" data-prframe="${n}" aria-pressed="${!!(r && r.frame === n)}" title="${r && r.frame === n ? "The large picture now" : "Take this frame"}"><img src="/api/jobs/${esc(id)}/print/frame-${n}?v=${esc(r.rev)}" alt="Frame ${n + 1}" loading="lazy"></button>`).join("");
+  const styles = `<option value="">By itself (${esc((p.styles.find(s => s.id === p.auto) || {}).name || p.auto)})</option>` + p.styles.filter(s => s.id !== p.auto || p.hand.style === s.id).map(s => `<option value="${esc(s.id)}"${p.hand.style === s.id ? " selected" : ""}>${esc(s.name)}</option>`).join("");
+  return `<div class="row" style="justify-content:space-between"><span><b>Picture on the TV</b> <span class="hint">what Encore shows of this song, drawn like the comics of the singer's country</span></span><span class="hint" data-prsay>${p.busy ? '<span class="spinner"></span> Being made…' : p.error ? `Couldn't be made: ${esc(p.error)}` : r && p.weak ? "This one may be hard to read: try another frame" : ""}</span></div>
+    ${r ? `<div class="prpics"><img class="prbig" src="${src("card")}" alt="The song's large picture"><div class="prside"><img class="prrow" src="${src("row")}" alt="The song's picture in lists" style="border-left:8px solid ${esc(r.hue)}"><div class="prframes">${frames}</div></div></div>`
+      : `<p class="hint">${p.off ? "Removed: Encore shows the cover instead." : "No picture yet: Encore shows the cover instead."}</p>`}
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${r ? `<button class="ghost sm" data-pr="next">Another frame</button>` : `<button class="ghost sm" data-pr="make">Make the picture</button>`}
+      <select data-prstyle class="dispsel" style="width:auto;max-width:100%" aria-label="Comic style" title="The comic style it's drawn in; by itself: the one of the singer's country">${styles}</select>
+      <input data-prland class="rn" value="${esc(p.country || "")}" placeholder="Country" maxlength="2" style="width:74px;text-transform:uppercase" aria-label="Where the singer is from, two letters" title="Where the singer is from, two letters (SE, JP…). It decides the comic style of all their songs."><button class="ghost sm" data-pr="land">Save country</button>${named ? `<span class="hint">${named}</span>` : ""}
+      ${r ? `<button class="ghost sm" data-pr="remove" style="margin-left:auto" title="Encore shows the cover instead">Remove</button>` : ""}</div>`;
+}
+async function changePrint(id, body) {
+  const r = await api(`/api/jobs/${id}/print`, {method: "POST", body: JSON.stringify(body)});
+  PR[id] = r; return r;
+}
+async function loadPrint(id, p) {
+  const box = $("#printbox"); if (!box) return;
+  try { p = p || await api(`/api/jobs/${id}/print`); } catch (e) { return; }
+  if (currentJob !== id || !$("#printbox")) return;
+  PR[id] = p; box.hidden = !p.on; if (!p.on) return;
+  box.innerHTML = printHtml(id, p);
+  const go = async (body, said) => {
+    box.querySelectorAll("button, select, input").forEach(x => x.disabled = true);
+    box.querySelector("[data-prsay]").innerHTML = '<span class="spinner"></span> Drawing…';
+    try { const r = await changePrint(id, body); if (said) toast(said); if (currentJob === id) loadPrint(id, r); }
+    catch (e) { toast(e.message); if (currentJob === id) loadPrint(id, p); }
+  };
+  box.querySelectorAll("[data-prframe]").forEach(b => b.onclick = () => go({action: "frame", frame: +b.dataset.prframe}));
+  const on = {next: () => go({action: "frame", frame: "next"}), make: () => go({action: "make"}), remove: () => go({action: "remove"}, "Picture removed"),
+    land: () => go({action: "country", country: box.querySelector("[data-prland]").value.trim().toUpperCase() || null}, "Saved")};
+  box.querySelectorAll("[data-pr]").forEach(b => b.onclick = on[b.dataset.pr]);
+  box.querySelector("[data-prstyle]").onchange = e => go({action: "style", style: e.target.value || null});
+  if (p.busy) setTimeout(() => { if (currentJob === id) loadPrint(id); }, 4000);
+}
 async function openJob(id) {
   if (currentJob !== id) { closePlayer(); ed = null; }
   currentJob = id;
@@ -1015,6 +1065,7 @@ async function openJob(id) {
       : j.auto_held ? `<b>Party auto-make made it for ${esc(j.automake.player_name || "a player")}</b>${j.automake.by ? ` (asked by ${esc(j.automake.by)})` : ""} <b>but didn't publish it</b>: ${esc(j.auto_held)}. It needs a look; publish it when it's right.`
       : `Being made by party auto-make for ${esc(j.automake.player_name || "a player")}${j.automake.by ? ` (asked by ${esc(j.automake.by)})` : ""}.`}</div>` : ""}
     ${j.status === "done" ? albumHtml(j, id) : ""}
+    <div class="ctl" id="printbox" style="margin-bottom:12px" hidden></div>
     ${j.updates && j.updates.length ? `<div class="aibox" style="margin-bottom:12px"><div class="row" style="justify-content:space-between">
       <b>Made with an older version: remaking it now would add</b>
       <span class="row">${gpuMenu("gpupick2")}<button class="primary" id="remake">↻ Remake with the latest version</button></span></div>
@@ -1133,6 +1184,7 @@ async function openJob(id) {
   };
   if ($("#chpicks")) $("#chpicks").onclick = () => changePicks(j);
   wireAlbum(id);
+  loadPrint(id);
   $("#rnbtn").onclick = async () => {
     try {
       const r = await api(`/api/jobs/${id}/rename`, {method: "POST", body: JSON.stringify({artist: $("#rn-artist").value, title: $("#rn-title").value, title_orig: $("#rn-orig").value})});
@@ -2667,6 +2719,27 @@ async function loadReviews() {
   if (!RV.data) $("#rvlist").innerHTML = `<p class="hint"><span class="spinner"></span></p>`;
   try { RV.data = await api(`/api/reviews?state=${RV.state}`); $("#revbadge").textContent = RV.data.open || ""; renderReviews(); }
   catch (e) { $("#rvlist").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  loadWeak();
+}
+// pictures to look at: those that came out badly, or without a face, twelve at a time (prints.py)
+async function loadWeak() {
+  const box = $("#rvprints"); let d; try { d = await api("/api/prints/weak"); } catch (e) { d = {items: []}; }
+  box.hidden = !d.items.length; if (box.hidden) return;
+  const card = it => `<div class="prcard" data-prcard="${esc(it.id)}"><img src="/api/jobs/${esc(it.id)}/print/card?v=${esc(it.rev)}" alt="" loading="lazy"><div class="t">${esc(it.artist)} – ${esc(it.title)}</div>
+    <div class="m">${it.weak ? "Hard to read" : "No face found"} · <a class="lnk" href="#jobs/${esc(it.id)}">Open</a></div><div class="row" style="gap:6px"><button class="ghost sm" data-prdo="fine">Fine</button><button class="ghost sm" data-prdo="next">Another frame</button></div></div>`;
+  box.innerHTML = `<b>Pictures to look at</b> <span class="hint">${d.items.length} left. What Encore shows of these songs on the TV: hard to read, or without a face.</span><div class="prcards">${d.items.slice(0, 12).map(card).join("")}</div>${d.items.length > 12 ? `<button class="ghost sm" data-prmore>The next twelve</button>` : ""}`;
+  const wire = c => c.querySelectorAll("[data-prdo]").forEach(b => b.onclick = async () => {
+    const id = c.dataset.prcard, it = d.items.find(x => x.id === id), fine = b.dataset.prdo === "fine";
+    c.querySelectorAll("button").forEach(x => x.disabled = true);
+    try {
+      const r = await changePrint(id, fine ? {action: "fine"} : {action: "frame", frame: "next"});
+      if (fine) { d.items = d.items.filter(x => x !== it); c.remove(); if (!box.querySelector("[data-prcard]")) loadWeak(); return; }
+      Object.assign(it, {rev: r.print.rev, weak: r.weak, face: r.face}); c.outerHTML = card(it); wire(box.querySelector(`[data-prcard="${CSS.escape(id)}"]`));
+    } catch (e) { toast(e.message); c.querySelectorAll("button").forEach(x => x.disabled = false); }
+  });
+  box.querySelectorAll("[data-prcard]").forEach(wire);
+  // (those looked at and left alone go to the end: the next twelve are others)
+  if (box.querySelector("[data-prmore]")) box.querySelector("[data-prmore]").onclick = () => { d.items = d.items.slice(12).concat(d.items.slice(0, 12)); box.querySelector(".prcards").innerHTML = d.items.slice(0, 12).map(card).join(""); box.querySelectorAll("[data-prcard]").forEach(wire); };
 }
 const RV_KIND = {edit: "moved by", ask: "asked by", bench: "benchmark", words: "words, asked by"};
 const RV_WORDS = {change: ["Keep the words as they are", "The suggested words are right", "Neither: I hear something else"],

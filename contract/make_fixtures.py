@@ -16,6 +16,8 @@ fixtures/library/: catalog.json and "Music Videos/" (.mp4 placeholders of a few 
     word by word; sung in Japanese with an original-script row (placeholder kana), so it has every lyric mode
   - Mika Sol - Neon Harbor: with a custom-video version, "Mia's version" (its own .mp4 and lyric files; the same sound
     and timing as the song, as every Studio version)
+  Every song has its number; Nova Lane's has comic pictures (§1.2: prints/, placeholders of 2x2 pixels) and her country,
+  the other two have none ("print", "country": null)
 fixtures/api/NN-name.json: {"name", "about", "request": {method, path, headers, body, schema}, "response": {status,
   headers (only ETag, Content-Range, Accept-Ranges, Retry-After), body, schema}}; a body {"$file": path} is that fixture
   file (with "$range": [first, last] the bytes of it). The bearer token shows as "<token from pairing>". A request
@@ -44,7 +46,7 @@ for k, v in {"KARAOKE_JOBS": f"{ROOT}/jobs", "KARAOKE_WORK": f"{ROOT}/work", "KA
              "STUDIO_ORIGINS": "", "STUDIO_PUBLIC_URL": "https://studio.example.lan", "STUDIO_NAME": "Karaoke Studio",
              "ENCORE_TOKEN": "", "ENCORE_ONLY_NETS": "", "KARAOKE_LYRICS_FONT": "classic", "KARAOKE_LYRICS_DISPLAY": "both",
              "AGENT_KEYS_REQUIRED": "0", "STUDIO_PERSON_HEADER": "X-authentik-username", "KARAOKE_DEVICE": "",
-             "USE_LOCAL_GPU": "1", "MIN_GPU_FREE_MIB": "9000", "ALBUM_LOOKUP": "0",
+             "USE_LOCAL_GPU": "1", "MIN_GPU_FREE_MIB": "9000", "ALBUM_LOOKUP": "0", "KARAOKE_PRINTS": "1",
              "TZ": "UTC"}.items():
     os.environ[k] = v
 for d in ("jobs", "work", "models", "logs", "data", "fonts", "library/Music Videos"):
@@ -92,6 +94,7 @@ A.STORE.q("insert or replace into kv (k, v) values ('studio_id', ?)", ("9c1e7b42
 A.pitch_later = lambda jid: None   # written below, in order (not in the background)
 A.gpu_free_mib = lambda: 32000      # (a free card, whatever machine this runs on: the auto-make ETAs are the same)
 A.catalog_soon = lambda delay=0: None
+A.prints_later = lambda jid: None  # (made up below: a placeholder video has nothing to draw)
 # §2.9 words scoring: jobs run below, in order (no background thread), with the stand-in aligner
 A.WORDS.now = lambda: CLOCK[0]
 A.WORDS._start = lambda: None
@@ -124,6 +127,7 @@ VOCALS_M4A = base64.b64decode(
     "AAAUc3RzegAAAAAAAAAEAAAAAwAAABRzdGNvAAAAAAAAAAEAAAMCAAAAGnNncGQBAAAAcm9sbAAAAAIAAAAB//8AAAAcc2JncAAA"
     "AAByb2xsAAAAAQAAAAMAAAABAAAAPXVkdGEAAAA1bWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAI"
     "aWxzdAAAAAhmcmVlAAAAFG1kYXQBGCAHARggBwEYIAc=")
+PICTURE = base64.b64decode("UklGRh4AAABXRUJQVlA4TBEAAAAvAUAAAAfQ8T6Xuv+BiOh/AAA=")   # 2x2 pixels, WebP
 SUNG_OGG = base64.b64decode(
     "T2dnUwACAAAAAAAAAAAAAAAAAAAAAEkq9qABE09wdXNIZWFkAQE4AYA+AAAAAABPZ2dTAAAAAAAAAAAAAAAAAAABAAAASZW+VAEu"
     "T3B1c1RhZ3MGAAAAZmZtcGVnAQAAABQAAABlbmNvZGVyPUxhdmMgbGlib3B1c09nZ1MAAIC7AAAAAAAAAAAAAAIAAACj5qjRMggJ"
@@ -298,6 +302,21 @@ def publish(jid):
     st, _, b = call(A.app, "POST", f"/api/jobs/{jid}/publish", {"remove": []})
     assert st == 200, (st, b)
     A.write_pitch(jid)
+
+
+def make_print(jid):
+    """§1.2 for one song, by hand: the record of a page from Sweden with its two details, and a number for every song."""
+    import country, prints   # noqa: E401
+    out = os.path.join(A.LIB, prints.LIB_DIR)
+    os.makedirs(out, exist_ok=True)
+    country.set_country(A.load(jid)["artist"], "SE")
+    rec = {"v": 1, "id": jid, "rev": "5e1f0a2c", "style": "kuvasarja", "country": "SE", "turn": 1, "page": "captioned", "read": "ltr",
+           "paper": "#DDD8CA", "ink": "#1C1A19", "line": 3.8, "edge": "ruled", "double": False, "pair": ["#D3B97E"], "title": None,
+           "hue": "#3c9fae", "big": {"at": [0.5, 0.42], "s": 0.46}, "d": 2, "letters": [], "seen": 1.4, "frame": 0}
+    for f in prints.files(rec):
+        open(os.path.join(out, f), "wb").write(PICTURE)
+    songs = [{"id": j} for j in os.listdir(A.JOBS) if A.load(j).get("published")]
+    prints.write_index(out, {jid: rec}, prints.give_numbers({}, songs), by="karaoke-studio 1")
 
 
 EXCHANGES = []
@@ -517,9 +536,11 @@ def main():
 
     # ---- the library for remote players
     CLOCK[0] = T0 + 11 * DAY
+    make_print(solo)
     A.update_catalog()
-    for f in os.listdir(A.MV_DIR):  # the files' ETags use their times: the same ones on every run
-        os.utime(os.path.join(A.MV_DIR, f), (T0, T0))
+    for d in (A.MV_DIR, os.path.join(A.LIB, "prints")):  # the files' ETags use their times: the same ones on every run
+        for f in os.listdir(d):
+            os.utime(os.path.join(d, f), (T0, T0))
     _, rh, _ = ex(16, "catalog", "The catalog for a remote player (§2.0b); body = fixtures/library/catalog.json.", "GET",
                   "/api/encore/catalog", None, None, "catalog.schema.json", expect=200, body_file={"$file": "library/catalog.json"})
     ex(17, "catalog-not-modified", "Unchanged since the ETag the player has.", "GET", "/api/encore/catalog", None, None, None,
@@ -733,6 +754,8 @@ def main():
     for f in sorted(os.listdir(A.MV_DIR)):
         if not f.startswith("."):
             shutil.copyfile(os.path.join(A.MV_DIR, f), os.path.join(lib_out, "Music Videos", f))
+    shutil.copytree(os.path.join(A.LIB, "prints"), os.path.join(lib_out, "prints"), copy_function=shutil.copyfile,
+                    ignore=shutil.ignore_patterns("prints.json"))   # (the catalog says it all)
     for n, name, d in EXCHANGES:
         with open(os.path.join(api_out, f"{n:02d}-{name}.json"), "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False, indent=2)

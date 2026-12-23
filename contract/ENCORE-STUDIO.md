@@ -34,6 +34,10 @@ additive only; Encore accepts 1 and 2 and ignores unknown fields):
   (`"peak_db"`, dBTP) of the video's sound; `"mix_lufs"`, `"mix_peak_db"` the same with `<base>.vocals.m4a` mixed in at
   full (null without vocals); `"v": 1`. Versions carry the song's. Missing = null; players use it to even out volumes
   between songs, the files never change.
+- `"print"`, `"no"`, `"country"` on each song (added 2026-12-22), all optional; a player that doesn't know them ignores
+  them; missing = null. `"no"`: the song's number (integer, 1 and up), the same on every player that syncs this library,
+  given once, never changed and never used again. `"country"`: where the singer is from (two capital letters, ISO 3166-1).
+  `"print"`: the record of the song's comic pictures (§1.2), or null for a song without any.
 - Lines of `<base>.words.json` may carry `"syl"` (optional, only when a word of that line is sung in syllable pieces):
   an array as long as `words`, each entry null or two or more `[start, end, "piece"]` in video time. The pieces' texts
   joined are the word's text; the first piece starts and the last ends with the word. Players show them joined, each
@@ -64,6 +68,44 @@ The lead vocal's melody, from the Studio's separated vocals, in VIDEO time (like
   singer or the music (not only in gaps). Missing = players fall back to learning the room in the gaps. `version`
   stays 1. A version's file has the song's values (the same sound).
 - Notes shorter than about 60 ms are fragments; players may merge or ignore them. Players use `range` for drawing.
+
+### 1.2 `prints/`: a song's comic pictures
+
+Pictures of a song for players' screens: frames of its own video, chosen by rule and drawn once by the Studio in the
+comic style of the singer's country. Players only show them. One flat folder in the library root, `prints/` (never a
+folder per song); the files of a song are
+
+`prints/<song id>.<rev>.<kind>.webp`, kind `big` (1920x1080), `card` (960x540), `row` (520x188) and `d1` ... `d4` (as many
+as `d` says, sizes by page), and `prints/<song id>.<rev>.sign.woff`, `.words.woff` (as `letters` says): the letters of the
+title that common fonts lack, for the drawn title and for a line of text.
+
+`rev` is another one for every other frame, style or title: a file never changes, so a player may keep it forever. The
+song's `"print"` in the catalog names exactly the files that exist (they can be fetched like every file of a song, §2.0b):
+```json
+{"v": 1, "id": "<song id>", "rev": "9f3a1c02", "style": "manga", "country": "JP", "turn": 0,
+ "page": "manga", "read": "rtl", "paper": "#CFE3D4", "ink": "#21193A", "line": 5.8, "edge": "pen", "double": false,
+ "pair": ["#A8341C", "#5A140C"], "title": {"ground": "#96352A", "ink": "#EADFC2"},
+ "hue": "#c25a4e", "big": {"at": [0.56, 0.40], "s": 0.47}, "d": 2, "letters": ["sign", "words"], "seen": 1.2, "frame": 0}
+```
+- `page`: which kind of page the pictures were cut for: `manga`, `american`, `bd`, `webtoon`, `fumetti`, `dostintas`,
+  `historieta`, `action`, `captioned`, `book`, `hongkong`, `cover` or `sheet`. How such a page is laid out is the player's
+  own affair (Encore: `static/box-pages.js`); a player that draws no pages shows `card` or `row`. An unknown page: treat it
+  like `bd`. `read`: `rtl` mirrors the page.
+- `paper`, `ink`: the page's paper and the ink of its lines; `line`: their width in pixels of a 1920x1080 screen, 0 = no
+  frames; `edge`: `ruled`, `pen` or `brush`; `double`: a second, thin line inside; `pair`: the page's own inks (up to
+  three); `title`: the colours of the title's board, or null.
+- `hue`: the picture's strongest colour, for an edge or a tile beside the song.
+- `big.at`: the point of the large picture (0 to 1 from its upper left corner) that belongs in the middle of the page's
+  large panel; `big.s`: how large it lies there (1 = as on the whole screen).
+- `seen`: the second of the video's first visible picture (many begin black).
+- `style`, `turn`, `frame`: how the Studio made it (the comic style's name, which of its papers or inks, which of the chosen
+  frames); of no use to players.
+- All colours are `#rrggbb`.
+
+`prints/prints.json` holds the same once more for all songs, `{"version": 1, "generated": <unix time>, "by": "...",
+"numbers": {"<song id>": <no>}, "songs": {"<song id>": <record>}}`: for libraries whose catalog was written before it had
+these fields. Where both say something, the catalog counts. No folder, no file, no record: no pictures; a player shows the
+cover or its own tile.
 
 ## 2. API
 
@@ -102,7 +144,8 @@ than this Encore: update one of them" when the major numbers differ, and keeps w
 An Encore on the same machine reads the library folder directly (`LIBRARY_DIR`). A linked Encore elsewhere (the
 kit) syncs it over the API:
 - `GET /api/encore/catalog` → catalog.json (ETag / If-None-Match).
-- `GET /api/encore/files/<path>` → a file listed in the catalog (mp4, ass, words.json, pitch.json, vocals.m4a), with HTTP range
+- `GET /api/encore/files/<path>` → a file listed in the catalog (mp4, ass, words.json, pitch.json, vocals.m4a, cover.jpg,
+  a song's pictures in prints/), with HTTP range
   support and ETag; only paths the catalog references are served.
 The kit downloads new or changed files into its own library when online (built 2026-11-21: Encore's library sync,
 its README "Library sync"): only paths the catalog names, each with If-None-Match / Range + If-Range on its ETag.

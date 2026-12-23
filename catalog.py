@@ -21,7 +21,10 @@ Name.words.json next to each published song.
               version 2 adds: "pitch": "<base>.pitch.json" or null (the sung melody, pitch.py), "plays": n and
               "last_played": unix time or null (plays of the song and its versions that count, from every player
               that reports them: Encore), "vocals": "<base>.vocals.m4a" or null (the
-              separated lead vocal on the video's timeline, trims applied, for guide vocals: guidevocals.py)}
+              separated lead vocal on the video's timeline, trims applied, for guide vocals: guidevocals.py)
+              and with KARAOKE_PRINTS=1: "print": the record of the song's comic pictures in <library>/prints/ or null
+              (prints.py), "no": the song's number, which never changes, or null, "country": the singer's, two letters,
+              or null (country.py)}
       The contract with players (contract/ENCORE-STUDIO.md, contract/schemas/catalog.schema.json) says which changes
       are allowed: additive only; players ignore fields they don't know.
 
@@ -40,6 +43,7 @@ atomic (a temporary file then rename) and never raises out of refresh(): a failu
 """
 import json, os, shutil, re, threading, time, unicodedata
 
+import config as C
 import loudness
 
 from assgen import MEMBER_RGB, MODES, SINGER_FILL, TOGETHER_FILL, load_cast, load_lines
@@ -200,6 +204,16 @@ def shown_title_orig(job, orig):
         return orig
 
 
+def shown_titles(job):
+    """(title, original title or None) as players show them."""
+    title = job.get("title") or ""
+    shown, orig = title, job.get("title_orig")   # (the song page's Original title)
+    sp = split_orig(title)                       # "Odoriko (踊り子)": players show Odoriko, 踊り子 next to it
+    if sp and (not orig or orig == sp[1]):
+        shown, orig = sp
+    return shown, shown_title_orig(job, orig or (title if has_own_script(title) else None))
+
+
 def _put_json(path, data):
     d, name = os.path.split(path)
     tmp = os.path.join(d, f".{name}.part")
@@ -284,8 +298,32 @@ def _lyrics(mv_dir, base):
     return {"file": f"{base}.ass" if os.path.isfile(os.path.join(mv_dir, f"{base}.ass")) else None, "modes": modes}
 
 
-def entry_for(job_dir, job, lib_dir, mv_dir):
-    """The catalog entry of a job, or None if it isn't published (or its video isn't in the library)."""
+# ---- comic pictures (prints.py): only while the Studio makes them (KARAOKE_PRINTS); otherwise nothing here changes ----
+def printed(lib_dir):
+    """What <library>/prints/ holds: {"numbers", "songs"}, or None while the Studio prints nothing."""
+    if not C.PRINTS:
+        return None
+    import prints
+    return prints.read_index(os.path.join(lib_dir, prints.LIB_DIR))
+
+
+def print_fields(song_id, artist, lib_dir, pr):
+    import country, prints   # noqa: E401
+    rec = pr["songs"].get(song_id)
+    return {"print": rec if prints.whole(os.path.join(lib_dir, prints.LIB_DIR), rec) else None, "no": pr["numbers"].get(song_id),
+            "country": country.known(artist)[0]}
+
+
+def print_files(song):
+    """The files of a song's pictures, relative to the library root."""
+    if not isinstance(song.get("print"), dict):
+        return []
+    import prints
+    return [prints.LIB_DIR + "/" + f for f in prints.files(song["print"])]
+
+
+def entry_for(job_dir, job, lib_dir, mv_dir, pr=None):
+    """The catalog entry of a job, or None if it isn't published (or its video isn't in the library). pr: printed()."""
     base = job.get("published_as")
     if not base or not os.path.isfile(os.path.join(mv_dir, base + ".mp4")):
         return None
@@ -320,12 +358,9 @@ def entry_for(job_dir, job, lib_dir, mv_dir):
     except Exception:
         pass
     title = job.get("title") or ""
-    shown, orig = title, job.get("title_orig")   # (the song page's Original title)
-    sp = split_orig(title)                       # "Odoriko (踊り子)": players show Odoriko, 踊り子 next to it
-    if sp and (not orig or orig == sp[1]):
-        shown, orig = sp
+    shown, orig = shown_titles(job)
     return {"id": job.get("id") or os.path.basename(job_dir), "artist": job.get("artist") or "", "title": shown,
-            "title_orig": shown_title_orig(job, orig or (title if has_own_script(title) else None)),
+            "title_orig": orig,
             "lang": (job.get("result") or {}).get("lang") or job.get("lang"),
             "duration": _duration(job), "published": job.get("published"),
             "folder": os.path.relpath(mv_dir, lib_dir).replace(os.sep, "/"), "base": base, "lyrics": lyr,
@@ -333,21 +368,22 @@ def entry_for(job_dir, job, lib_dir, mv_dir):
             "group": group_key(job.get("artist"), title),
             "words": base + WORDS_EXT if os.path.isfile(os.path.join(mv_dir, base + WORDS_EXT)) else None,
             "lines": n, "first": first, "pitch": _pitch(mv_dir, base), "plays": 0, "last_played": None,
-            "vocals": _vocals(mv_dir, base), "loudness": loud, **album_fields(job_dir, job, mv_dir, base)}
+            "vocals": _vocals(mv_dir, base), "loudness": loud, **album_fields(job_dir, job, mv_dir, base),
+            **(print_fields(job.get("id") or os.path.basename(job_dir), job.get("artist"), lib_dir, pr) if pr is not None else {})}
 
 
 def build(jobs_dir, lib_dir, mv_dir, old=None, log=None, plays=None):
     """Every published song's entry. Songs from an older catalog whose job is gone but whose files are still in the
     library (a deleted job leaves its published song in the library) are kept, marked job_deleted. A job that can't be
     read is left out (and logged). plays: play rows for add_plays (None: Encore's, encore.play_rows)."""
-    songs, ids, bases = [], set(), set()
+    songs, ids, bases, pr = [], set(), set(), printed(lib_dir)
     for jid in sorted(os.listdir(jobs_dir)) if os.path.isdir(jobs_dir) else []:
         d = os.path.join(jobs_dir, jid)
         if not _job_dir_ok(d):
             continue
         try:
             job = json.load(open(os.path.join(d, "job.json"), encoding="utf-8"))
-            e = entry_for(d, job, lib_dir, mv_dir)
+            e = entry_for(d, job, lib_dir, mv_dir, pr)
         except Exception:
             if log:
                 log.exception("catalog: left out %s", jid)
@@ -380,6 +416,8 @@ def build(jobs_dir, lib_dir, mv_dir, old=None, log=None, plays=None):
                                for v in o.get("versions", []) if os.path.isfile(os.path.join(folder, v.get("base", "") + ".mp4"))],
                      pitch=_pitch(folder, o["base"]), vocals=_vocals(folder, o["base"]),
                      words=o["base"] + WORDS_EXT if os.path.isfile(os.path.join(folder, o["base"] + WORDS_EXT)) else None)
+            if pr is not None:
+                o.update(print_fields(o.get("id"), o.get("artist"), lib_dir, pr))
             if o["lyrics"]["default_mode"] not in o["lyrics"]["modes"]:
                 o["lyrics"]["default_mode"] = next(iter(o["lyrics"]["modes"]), None)
             songs.append(o)
@@ -414,12 +452,13 @@ def write_catalog(jobs_dir, lib_dir, mv_dir, log=None, plays=None, now=None):
 
 def files_of(song):
     """Every library file a catalog entry names (paths relative to the library root, '/'-separated): the song's video,
-    lyrics, words, pitch and vocals, and its versions' (named like the song's: <version base>.mp4, .ass, .<mode>.ass,
-    .words.json; pitch and vocals when listed). Players may fetch only these (GET /api/encore/files/...)."""
+    lyrics, words, pitch and vocals, its pictures in prints/, and its versions' (named like the song's: <version
+    base>.mp4, .ass, .<mode>.ass, .words.json; pitch and vocals when listed). Players may fetch only these (GET
+    /api/encore/files/...)."""
     folder = (song.get("folder") or "").strip("/")
     pre = folder + "/" if folder else ""
     lyr = song.get("lyrics") or {}
-    out = {pre + song["base"] + ".mp4"}
+    out = {pre + song["base"] + ".mp4", *print_files(song)}
     for f in [lyr.get("file"), *(lyr.get("modes") or {}).values(), song.get("words"), song.get("pitch"), song.get("vocals"), song.get("cover")]:
         if f:
             out.add(pre + f)

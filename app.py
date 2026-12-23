@@ -35,6 +35,9 @@ import pitch as pitchmod  # noqa: E402
 import guidevocals  # noqa: E402
 import libfile  # noqa: E402
 import loudness  # noqa: E402
+import comicpage  # noqa: E402
+import country  # noqa: E402
+import prints  # noqa: E402
 import schemalite  # noqa: E402
 import gpu as gpumod  # noqa: E402
 import gpuwatch  # noqa: E402
@@ -2947,6 +2950,7 @@ async def rename(jid: str, req: Request):
                     save(jid, job)
                     if job.get("published"):
                         update_catalog()
+                        prints_later(jid)
                     return {"artist": artist, "title": title, "title_orig": orig, "name": final_base(job), "message": "original title"}
         old = job.get("published_as")
         if old and os.path.exists(f"{MV_DIR}/{old}.mp4"):  # it renames files in the library too
@@ -2984,6 +2988,8 @@ async def rename(jid: str, req: Request):
             update_catalog()
     if moved:
         pitch_later(jid)  # the pitch files say their song's name: written again (from the cache, quick)
+    if job.get("published"):
+        prints_later(jid)  # (a title may need other letters)
     msg = "renamed in the library" if moved else "renamed"
     return {"artist": artist, "title": title, "title_orig": job.get("title_orig"), "name": new, "message": msg}
 
@@ -4074,7 +4080,230 @@ async def job_album(jid: str, req: Request):
         raise HTTPException(400, "action: lookup, clear or set")
     if load(jid).get("published"):
         await asyncio.to_thread(update_catalog)
+        prints_later(jid)   # (the year may lead to another style)
     return {"album_meta": meta, "has_cover": os.path.exists(job_path(jid, "cover.jpg"))}
+
+
+# ---- comic pictures for players' screens (prints.py; contract §1 `print`): KARAOKE_PRINTS=1 ----
+# A published song's pictures are made in the background, one song at a time and never while a song is being made
+# (pitch_idle). They stay with the job (print.json, print/) and are copied to <library>/prints/. What a person chose on the
+# song page (a frame, a style) lasts, until the song gets another film. Songs that have their pictures from
+# deploy/print-songs.py show those until somebody changes them here.
+_PRINT = {"thread": None, "order": [], "current": None, "failed": {}, "cv": threading.Condition(), "one": threading.Lock()}
+
+
+def prints_later(jid):
+    """Queue a published song for its pictures; nothing happens when they're there and still right."""
+    if not C.PRINTS:
+        return
+    with _PRINT["cv"]:
+        if jid not in _PRINT["order"]:
+            _PRINT["order"].append(jid)
+        _PRINT["cv"].notify()
+        if _PRINT["thread"] is None or not _PRINT["thread"].is_alive():
+            _PRINT["thread"] = threading.Thread(target=_print_worker, daemon=True, name="prints")
+            _PRINT["thread"].start()
+
+
+def _print_worker():
+    while not _PRINT.get("stop"):   # (stop: the tests' own workers)
+        with _PRINT["cv"]:
+            if not _PRINT["order"]:
+                _PRINT["cv"].wait(timeout=60)
+                continue
+        if not pitch_idle():
+            time.sleep(min(PITCH_IDLE_POLL_S, 5))
+            continue
+        with _PRINT["cv"]:
+            jid = _PRINT["current"] = _PRINT["order"].pop(0)
+        try:
+            print_song(jid)
+        except HTTPException:
+            pass   # deleted meanwhile
+        except Exception:
+            log.exception("prints: %s", jid)
+        finally:
+            with _PRINT["cv"]:
+                _PRINT["current"] = None
+
+
+def prints_fill():
+    """At startup: the published songs without pictures (published before there were any, or cut off by a restart), one after
+    the other while nothing else is made. All of them at once: deploy/print-songs.py."""
+    have, n = prints.read_index(os.path.join(LIB, prints.LIB_DIR))["songs"], 0
+    for j in job_index():
+        if j.get("status") == "done" and j.get("published") and j["id"] not in have:
+            prints_later(j["id"])
+            n += 1
+    if n:
+        log.info("prints: %d published songs have no pictures yet", n)
+    return n
+
+
+def print_record(jid):
+    """What is known about the song's pictures: its own record, or the one of deploy/print-songs.py; None without any."""
+    return prints.read_job(job_path(jid)) or prints.from_library(LIB, jid)
+
+
+def print_song_of(jid, job, lookup=False):
+    title, orig = catalog.shown_titles(job)
+    lang, m = (job.get("result") or {}).get("lang") or job.get("lang"), job.get("album_meta") or {}
+    return {"id": jid, "title": title, "title_orig": orig, "lang": lang, "year": m.get("year") if m.get("status") in catalog.ALBUM_SHOWN else None,
+            "country": country.country_of(job.get("artist"), lookup and C.ALBUM_LOOKUP, lang)}
+
+
+def print_song(jid, again=False, **want):
+    """Make a song's pictures (blocking: a thread) and put them into the library when it's published. want: frame, style
+    (None: by itself again) as a person asks for them. Raises ValueError with words for people when it can't."""
+    with _PRINT["one"]:
+        job, d = load(jid), job_path(jid)
+        video = os.path.join(d, "out.mp4")
+        if job.get("no_print") and not again:
+            return None
+        if not os.path.isfile(video):
+            raise ValueError("this song has no video in the studio any more")
+        old, song = print_record(jid), print_song_of(jid, job, True)
+        hand = dict((old or {}).get("hand") or {})
+        if old and not prints.same_film(old.get("film"), video) and old.get("film"):
+            hand.pop("frame", None)       # (another film: the frame chosen in the old one means nothing)
+        for k, v in want.items():
+            hand.pop(k, None) if v is None else hand.update({k: v})
+        try:
+            mine = prints.read_job(d)
+            if not (mine and hand == (mine.get("hand") or {}) and prints.up_to_date(mine, song, video) and prints.whole(os.path.join(d, prints.JOB_DIR), mine)):
+                mine = prints.make_job(d, song, video, hand.get("frame"), hand.get("style"), old)
+                log.info("prints: %s: %s, frame %s, %d KB%s", jid, mine["style"], mine["frame"], mine["bytes"] // 1024, " (weak)" if mine["weak"] else "")
+            elif mine.get("country") != song["country"]:
+                prints.write_job(d, dict(mine, country=song["country"]))
+            _PRINT["failed"].pop(jid, None)
+        except Exception as e:
+            _PRINT["failed"][jid] = str(e)[:200]
+            raise
+        with lock:
+            job = load(jid)
+            if again and job.pop("no_print", None):
+                save(jid, job)
+            if job.get("published"):
+                prints.put_in_library(d, LIB, (catalog.read_catalog(LIB) or {}).get("songs") or [{"id": jid, "published": job["published"]}])
+                update_catalog()
+        return prints.read_job(d)
+
+
+def print_view(jid):
+    job = load(jid)
+    if not C.PRINTS:
+        return {"on": False}
+    rec, S = print_record(jid), comicpage.Styles()
+    song, (c, src) = print_song_of(jid, job), country.known(job.get("artist"))
+    film = (rec or {}).get("film") or {}
+    return {"on": True, "busy": jid in _PRINT["order"] or _PRINT["current"] == jid, "error": _PRINT["failed"].get(jid), "off": bool(job.get("no_print")),
+            "print": prints.public(rec) if rec else None, "hand": (rec or {}).get("hand") or {}, "weak": bool((rec or {}).get("weak")),
+            "face": bool((rec or {}).get("face")), "fine": bool((rec or {}).get("fine")),
+            "frames": (5 if film.get("still") else len(film["picks"])) if film.get("picks") else 0,
+            "styles": [{"id": s, "name": S.name(s)} for s in S.fitting(song)], "auto": S.style_of(song), "country": c, "country_from": src}
+
+
+@app.get("/api/jobs/{jid}/print")
+def job_print(jid: str):
+    """The song's comic pictures: {"on": false} when the studio makes none; else its record, the styles that fit the song,
+    the singer's country and what a person chose."""
+    return print_view(jid)
+
+
+@app.get("/api/jobs/{jid}/print/{kind}")
+def job_print_file(jid: str, kind: str):
+    """One picture: big, card, row, d1..d4, or frame-0..4 (the chosen frames as filmed, small)."""
+    rec = print_record(jid)
+    if rec and re.fullmatch(r"frame-[0-4]", kind):
+        try:
+            p = prints.job_frame(job_path(jid), rec, job_path(jid, "out.mp4"), int(kind[-1]))
+        except (OSError, ValueError):
+            p = None
+        if p:
+            return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+    elif rec and f"{kind}.webp" in prints.kinds(rec):
+        name = f"{jid}.{rec['rev']}.{kind}.webp"
+        for folder in (job_path(jid, prints.JOB_DIR), os.path.join(LIB, prints.LIB_DIR)):
+            if os.path.isfile(os.path.join(folder, name)):
+                return FileResponse(os.path.join(folder, name), media_type="image/webp", headers={"Cache-Control": "no-cache"})
+    raise HTTPException(404, "no such picture")
+
+
+@app.post("/api/jobs/{jid}/print")
+async def change_print(jid: str, req: Request):
+    """{"action": "make"} prints the song (again); {"action": "frame", "frame": 0..4 | "next"} takes another frame for the
+    large picture; {"action": "style", "style": id | null} another style (null: by itself); {"action": "country", "country":
+    "SE" | null} says where the singer is from, for all their songs; {"action": "fine"} takes it off the list of pictures to
+    look at; {"action": "remove"} takes the pictures away. Answers like GET, once it's done (some seconds)."""
+    check_origin(req)
+    b = await req.json()
+    a, job = b.get("action"), load(jid)
+    if not C.PRINTS:
+        raise HTTPException(400, "this studio makes no pictures (KARAOKE_PRINTS)")
+    want = {}
+    if a == "frame":
+        view = await asyncio.to_thread(print_view, jid)
+        n = view["frames"] or 1
+        now = view["print"]["frame"] if view["print"] else -1
+        f = (now + 1) % n if b.get("frame") == "next" else b.get("frame")
+        if isinstance(f, bool) or not isinstance(f, int) or not 0 <= f < 5:
+            raise HTTPException(400, "frame: 0 to 4, or next")
+        want["frame"] = f
+    elif a == "style":
+        s = b.get("style") or None
+        if s is not None and (s not in comicpage.Styles().by or s in comicpage.LEFT_OUT):
+            raise HTTPException(400, "no such style")
+        want["style"] = s
+    elif a == "country":
+        try:
+            country.set_country(job.get("artist"), b.get("country") or None)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    elif a == "fine":
+        def fine():
+            with _PRINT["one"]:
+                rec = print_record(jid)
+                if not rec:
+                    raise HTTPException(400, "this song has no pictures yet")
+                prints.write_job(job_path(jid), dict(rec, fine=True))
+        await asyncio.to_thread(fine)
+        return await asyncio.to_thread(print_view, jid)
+    elif a == "remove":
+        def gone():
+            with _PRINT["one"], lock:
+                j = load(jid)
+                j["no_print"] = True
+                save(jid, j)
+                prints.drop_job(job_path(jid))
+                prints.remove(os.path.join(LIB, prints.LIB_DIR), jid)
+                if j.get("published"):
+                    update_catalog()
+        await asyncio.to_thread(gone)
+        return await asyncio.to_thread(print_view, jid)
+    elif a != "make":
+        raise HTTPException(400, "action: make, frame, style, country, fine or remove")
+    try:
+        await asyncio.to_thread(lambda: print_song(jid, True, **want))
+    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as e:
+        raise HTTPException(500, "the pictures couldn't be made: " + str(e)[:200])
+    return await asyncio.to_thread(print_view, jid)
+
+
+@app.get("/api/prints/weak")
+def weak_prints():
+    """Published songs whose pictures somebody should look at: they came out badly, or no face was found. Not the ones a
+    person called fine, or chose a frame for."""
+    if not C.PRINTS:
+        return {"on": False, "items": []}
+    out = []
+    for j in job_index():
+        if j.get("status") != "done" or not j.get("published"):
+            continue
+        rec = print_record(j["id"])
+        if rec and not rec.get("fine") and "frame" not in (rec.get("hand") or {}) and (rec.get("weak") or rec.get("face") is False):
+            out.append({"id": j["id"], "artist": j.get("artist"), "title": j.get("title"), "rev": rec["rev"], "weak": bool(rec.get("weak")), "face": bool(rec.get("face"))})
+    out.sort(key=lambda x: (not x["weak"], x["artist"] or "", x["title"] or ""))
+    return {"on": True, "items": out}
 
 
 @app.post("/api/jobs/{jid}/publish")
@@ -4134,6 +4363,7 @@ def do_publish(jid, remove, actor):
         update_catalog()
     pitch_later(jid)
     loudness_later(jid, base)
+    prints_later(jid)
     if C.ALBUM_LOOKUP and not job.get("album_meta"):   # a newly published song: its album and cover, then the catalog
         threading.Thread(target=lambda: (album_lookup(jid), update_catalog()), daemon=True).start()
     msg = "published"
@@ -4379,6 +4609,8 @@ def remove_from_library(t, actor, delete_job=False):
                   library_removed=dict(who, base=was, files=len(gone)))
         jj.setdefault("log", []).append(f"removed from the library by {who['by']} ('{was}', {len(gone)} files)")
         save(jid, jj)
+        if C.PRINTS:
+            prints.remove(os.path.join(LIB, prints.LIB_DIR), jid)
     deleted = None
     if delete_job:
         shutil.rmtree(job_path(t["job"]))
@@ -7078,4 +7310,6 @@ if __name__ == "__main__":
     _pitch_start()   # the pitch files left to write before the restart, and any song missing one (when idle)
     if C.ALBUM_LOOKUP:
         threading.Thread(target=album_fill, daemon=True, name="album-fill").start()
+    if C.PRINTS:
+        threading.Thread(target=prints_fill, daemon=True, name="prints-fill").start()
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning", proxy_headers=True, forwarded_allow_ips="*")

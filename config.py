@@ -23,6 +23,9 @@ MV_DIR = os.path.join(LIBRARY, env("KARAOKE_MV_FOLDER", "Music Videos"))
 # album, year, genre and cover art for each song (albummeta.py: the iTunes catalogue, then MusicBrainz; only the artist
 # and title are sent). ALBUM_LOOKUP=0 turns it off.
 ALBUM_LOOKUP = env("ALBUM_LOOKUP", "1").strip() != "0"
+# comic pictures of a song for players' screens (prints.py; contract §1 `print`), made in the background after a song is
+# published; 0 (default) = off: no pictures, and the catalog stays as it was before there were any
+PRINTS = env("KARAOKE_PRINTS", "0").strip().lower() in ("1", "yes", "on", "true")
 # working folders: jobs (previews), download/stem cache, separation model weights
 JOBS = env("KARAOKE_JOBS", os.path.join(HERE, "data", "jobs"))
 WORK = env("KARAOKE_WORK", os.path.join(HERE, "data", "work"))
