@@ -4550,8 +4550,8 @@ async def remove_old(req: Request):
 # told directly: an Encore reading this folder sees catalog.json change at once; a linked one drops the song on its
 # next library sync (every 10 minutes, or Sync now on that Encore).
 SIDE_EXTS = (".ass", ".ASS", ".cdg", ".CDG") + tuple(e for e in LIB_EXTS if e not in (".mp4", ".ass"))
-PLAYERS_NOTE = "Linked Encores drop it on their next library sync (within 10 minutes, or Sync now on the Encore)"
-REFRESH_NOTE = "Linked Encores get the changes on their next library sync (within 10 minutes, or Sync now on the Encore)"
+PLAYERS_NOTE = "Linked players drop it on their next library sync (within 10 minutes, or Sync now in KaraPOW!)"
+REFRESH_NOTE = "Linked players get the changes on their next library sync (within 10 minutes, or Sync now in KaraPOW!)"
 
 
 def _refuse_players(req):
@@ -6239,7 +6239,7 @@ async def encore_pair(req: Request):
         log.warning("players: pairing refused (%s) from %s", "wrong or expired code", _addr(req))
         raise EncoreError(e.status, str(e))
     _FC["at"] = 0
-    log.info("players: linked %r (player %s…, Encore %s, contract %s)", name, b["player"][:8], b["encore"][:20], b["contract"][:10])
+    log.info("players: linked %r (player %s…, KaraPOW! %s, contract %s)", name, b["player"][:8], b["encore"][:20], b["contract"][:10])
     out = {"token": token, "studio": encore.VERSION, "contract": encore.CONTRACT, "studio_name": C.STUDIO_NAME,
            "studio_id": STORE.studio_id()}
     if C.STUDIO_PUBLIC_URL:

@@ -253,9 +253,9 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
     <button data-v="make" class="on">Make</button>
     <button data-v="jobs">Songs</button>
     <button data-v="lib">Library</button>
-    <button data-v="requests" title="Songs guests asked for in Encore">Requests<span class="nbadge" id="reqbadge"></span></button>
+    <button data-v="requests" title="Songs guests asked for in KaraPOW!">Requests<span class="nbadge" id="reqbadge"></span></button>
     <button data-v="review" title="Line timings ks or an agent changed or asked about: listen and say which is right">Review<span class="nbadge" id="revbadge"></span></button>
-    <button data-v="players" title="Players linked to the studio (Encore)">Players</button>
+    <button data-v="players" title="Players linked to the studio (KaraPOW!)">Players</button>
     <button data-v="agents" title="Keys for AI agents (and scripts) that check and fix songs through the studio's API">Agents</button>
   </nav>
   <div id="gpu"></div>
@@ -310,7 +310,7 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
   <section id="v-requests" class="view">
     <div id="appbar" class="appbar"></div>
     <div class="chips" id="rchips" style="margin:0 0 10px"></div>
-    <p class="hint">Songs guests asked for in Encore. <b>Find and make</b> searches for it on the Make tab, and the request follows the song you make (being made, ready, published); <b>We have it</b> points it at a song already made; <b>Decline</b> tells the guest no, with a reason.</p>
+    <p class="hint">Songs guests asked for in KaraPOW! <b>Find and make</b> searches for it on the Make tab, and the request follows the song you make (being made, ready, published); <b>We have it</b> points it at a song already made; <b>Decline</b> tells the guest no, with a reason.</p>
     <div class="reqs" id="reqs"></div>
     <div id="otherflags"></div>
   </section>
@@ -806,7 +806,7 @@ function stepBar(j) {
 // were heard right where they sit.
 function confTag(j) {
   if (j.status !== "done") return "";
-  const fl = j.encore_flags ? ` <span class="tag" style="color:#ffb020" title="Guests flagged its lyrics in Encore; the song's page lists them">⚑ flagged in Encore (${j.encore_flags})</span>` : "";
+  const fl = j.encore_flags ? ` <span class="tag" style="color:#ffb020" title="Guests flagged its lyrics in KaraPOW!; the song's page lists them">⚑ flagged in KaraPOW! (${j.encore_flags})</span>` : "";
   return fl + confTagOwn(j);
 }
 function confTagOwn(j) {
@@ -986,7 +986,7 @@ function albumHtml(j, id) {
   return `<div id="albumbox" style="display:flex;gap:12px;align-items:center;margin:0 0 12px">${img}<div style="min-width:0">
     <div>${txt}</div>
     <div>Singer's country: ${land}</div>
-    <div class="row" style="gap:6px;margin-top:5px;flex-wrap:wrap"><button class="ghost" id="al-look" style="padding:3px 9px;font-size:12px" title="Search the iTunes catalogue and MusicBrainz again for this song's album and cover">↻ Look up again</button><button class="ghost" id="al-edit" style="padding:3px 9px;font-size:12px">Edit</button><button class="ghost" id="al-land" style="padding:3px 9px;font-size:12px" title="Where the singer is from. It decides the comic style Encore shows the song in">Country</button>${shown || j.has_cover ? `<button class="ghost" id="al-clear" style="padding:3px 9px;font-size:12px" title="Wrong album? Remove it: players show the letter tile">Remove</button>` : ""}</div>
+    <div class="row" style="gap:6px;margin-top:5px;flex-wrap:wrap"><button class="ghost" id="al-look" style="padding:3px 9px;font-size:12px" title="Search the iTunes catalogue and MusicBrainz again for this song's album and cover">↻ Look up again</button><button class="ghost" id="al-edit" style="padding:3px 9px;font-size:12px">Edit</button><button class="ghost" id="al-land" style="padding:3px 9px;font-size:12px" title="Where the singer is from. It decides the comic style KaraPOW! shows the song in">Country</button>${shown || j.has_cover ? `<button class="ghost" id="al-clear" style="padding:3px 9px;font-size:12px" title="Wrong album? Remove it: players show the letter tile">Remove</button>` : ""}</div>
     <div id="al-form" class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap" hidden><input id="al-album" class="rn" placeholder="Album" value="${esc(shown ? m.album || "" : "")}"><input id="al-year" class="rn" placeholder="Year" style="width:70px" value="${shown && m.year ? m.year : ""}"><input id="al-genre" class="rn" placeholder="Genre" style="width:120px" value="${esc(shown ? m.genre || "" : "")}"><button class="ghost" id="al-save" style="padding:5px 10px;font-size:13px">Save</button></div>
     <div id="al-landform" class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap" hidden><input id="al-country" class="rn" placeholder="SE" maxlength="2" style="width:64px;text-transform:uppercase" value="${esc(m.country || "")}" aria-label="Where the singer is from, two letters" title="Two letters, like SE or JP. Empty: looked up by itself"><button class="ghost" data-land="all" style="padding:5px 10px;font-size:13px">Save for all their songs</button><button class="ghost" data-land="one" style="padding:5px 10px;font-size:13px">Only this song</button></div>
   </div></div>`;
@@ -1012,12 +1012,12 @@ function printHtml(id, p) {
   const r = p.print, src = k => `/api/jobs/${esc(id)}/print/${k}?v=${r ? esc(r.rev) : 0}`;
   const frames = Array.from({length: p.frames}, (_, n) => `<button class="prframe${r && r.frame === n ? " on" : ""}" data-prframe="${n}" aria-pressed="${!!(r && r.frame === n)}" title="${r && r.frame === n ? "The large picture now" : "Take this frame"}"><img src="/api/jobs/${esc(id)}/print/frame-${n}?v=${esc(r.rev)}" alt="Frame ${n + 1}" loading="lazy"></button>`).join("");
   const styles = `<option value="">By itself (${esc((p.styles.find(s => s.id === p.auto) || {}).name || p.auto)})</option>` + p.styles.filter(s => s.id !== p.auto || p.hand.style === s.id).map(s => `<option value="${esc(s.id)}"${p.hand.style === s.id ? " selected" : ""}>${esc(s.name)}</option>`).join("");
-  return `<div class="row" style="justify-content:space-between"><span><b>Picture on the TV</b> <span class="hint">what Encore shows of this song, drawn like the comics of the singer's country</span></span><span class="hint" data-prsay>${p.busy ? '<span class="spinner"></span> Being made…' : p.error ? `Couldn't be made: ${esc(p.error)}` : r && p.weak ? "This one may be hard to read: try another frame" : ""}</span></div>
+  return `<div class="row" style="justify-content:space-between"><span><b>Picture on the TV</b> <span class="hint">what KaraPOW! shows of this song, drawn like the comics of the singer's country</span></span><span class="hint" data-prsay>${p.busy ? '<span class="spinner"></span> Being made…' : p.error ? `Couldn't be made: ${esc(p.error)}` : r && p.weak ? "This one may be hard to read: try another frame" : ""}</span></div>
     ${r ? `<div class="prpics"><img class="prbig" src="${src("card")}" alt="The song's large picture"><div class="prside"><img class="prrow" src="${src("row")}" alt="The song's picture in lists" style="border-left:8px solid ${esc(r.hue)}"><div class="prframes">${frames}</div></div></div>`
-      : `<p class="hint">${p.off ? "Removed: Encore shows the cover instead." : "No picture yet: Encore shows the cover instead."}</p>`}
+      : `<p class="hint">${p.off ? "Removed: KaraPOW! shows the cover instead." : "No picture yet: KaraPOW! shows the cover instead."}</p>`}
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${r ? `<button class="ghost sm" data-pr="next">Another frame</button>` : `<button class="ghost sm" data-pr="make">Make the picture</button>`}
       <select data-prstyle class="dispsel" style="width:auto;max-width:100%" aria-label="Comic style" title="The comic style it's drawn in; by itself: the one of the singer's country">${styles}</select>
-      ${r ? `<button class="ghost sm" data-pr="remove" style="margin-left:auto" title="Encore shows the cover instead">Remove</button>` : ""}</div>`;
+      ${r ? `<button class="ghost sm" data-pr="remove" style="margin-left:auto" title="KaraPOW! shows the cover instead">Remove</button>` : ""}</div>`;
 }
 async function changePrint(id, body) {
   const r = await api(`/api/jobs/${id}/print`, {method: "POST", body: JSON.stringify(body)});
@@ -2120,7 +2120,7 @@ async function removeFromLibrary(q) {   // q: {job} | {base} | {file}; the answe
   d.innerHTML = `<h3 id="askrm-h">Remove “${esc(t.song)}” from the library?</h3>
     <p>${n ? `${n === 1 ? "This file is" : `These ${n} files are`} deleted from the library folder${t.versions.length ? ` (the song and its version${t.versions.length === 1 ? "" : "s"}: ${esc(t.versions.join(", "))})` : ""}:` : "Its files are already gone from the library folder; the studio stops calling it published."}</p>
     ${n ? `<ul class="files">${t.files.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
-    <p class="hint">${t.kind === "catalog" ? "It leaves the players' catalog: an Encore reading this library drops it at once, linked Encores delete their copy on their next library sync (within 10 minutes, or Sync now on the Encore). " : "Players that list this folder stop showing it. "}${t.studio ? "The studio copy stays, marked “removed from the library”: Publish puts it back." : "There's no studio copy of it: it can't be published again from here."}</p>
+    <p class="hint">${t.kind === "catalog" ? "It leaves the players' catalog: a KaraPOW! reading this library drops it at once, linked players delete their copy on their next library sync (within 10 minutes, or Sync now in KaraPOW!). " : "Players that list this folder stop showing it. "}${t.studio ? "The studio copy stays, marked “removed from the library”: Publish puts it back." : "There's no studio copy of it: it can't be published again from here."}</p>
     ${t.job ? `<label class="chk"><input type="checkbox" id="askrm-del"> Delete the Studio copy too (then it can't be published again)</label>` : ""}
     <div class="row"><button class="ghost" id="askrm-no">Cancel</button><button class="primary danger" id="askrm-yes">Remove${n ? ` ${n} file${s}` : ""}</button></div>`;
   return new Promise(res => {
@@ -2333,7 +2333,7 @@ function renderLib(jumpTo) {
     : `<table class="libtable"><thead><tr><th>Song</th><th class="c-kind">Kind</th><th class="n c-sung">Sung</th><th></th></tr></thead><tbody>${list.slice(0, LF_N).map((x, i) => `
       <tr id="lr-${i}"><td>${esc(x.title)}<div class="libmeta"><span class="tag ${x.folder === "Music Videos" ? "good" : ""}">${esc(libKind(x))}</span>${x.plays ? ` sung ${x.plays}×` : ""}</div></td>
       <td class="c-kind"><span class="tag ${x.folder === "Music Videos" ? "good" : ""}">${esc(libKind(x))}</span></td>
-      <td class="n c-sung">${x.plays || ""}${x.grade ? ` <span class="tag" title="Best singing score in Encore">${esc(x.grade)}</span>` : ""}</td>
+      <td class="n c-sung">${x.plays || ""}${x.grade ? ` <span class="tag" title="Best singing score in KaraPOW!">${esc(x.grade)}</span>` : ""}</td>
       <td>${libAction(x)}${x.removable ? "" : ` <button class="ghost danger sm" data-rmlib="${esc(x.file)}" title="Remove from the library…: delete this song's files (players drop it)">Remove…</button>`}</td></tr>`).join("")}</tbody></table>`;
   const left = list.length - LF_N;
   $("#lmore").style.display = left > 0 ? "" : "none";
@@ -2420,10 +2420,10 @@ function renderRequests() {
   const all = REQS.requests, counts = REQ_FILTERS.map(f => all.filter(f[2]).length);
   const cur = REQ_FILTERS.find(f => f[0] === RQ.f) || REQ_FILTERS[0], list = all.filter(cur[2]);
   $("#rchips").innerHTML = chipsHtml(REQ_FILTERS, counts, cur[0]);
-  $("#reqs").innerHTML = !all.length ? `<div class="empty">No requests yet. Guests ask for songs in Encore (link one on the Players tab).</div>`
+  $("#reqs").innerHTML = !all.length ? `<div class="empty">No requests yet. Guests ask for songs in KaraPOW! (link one on the Players tab).</div>`
     : list.length ? list.map(reqCard).join("") : `<div class="empty">None here.</div>`;
   const fl = REQS.flags || [];
-  $("#otherflags").innerHTML = fl.length ? `<h2>Flags on songs the studio doesn't have</h2><div class="hint">Lyric flags from Encore for songs whose studio copy is gone (or that it never made). Nothing to mark; they're kept so you know.</div>
+  $("#otherflags").innerHTML = fl.length ? `<h2>Flags on songs the studio doesn't have</h2><div class="hint">Lyric flags from KaraPOW! for songs whose studio copy is gone (or that it never made). Nothing to mark; they're kept so you know.</div>
     <div class="reqs" style="margin-top:8px">${fl.map(f => `<div class="req"><div class="t">${esc(f.base)}</div><div class="m">${esc(FLAG_KIND[f.kind] || f.kind)}${f.t != null ? " at " + fmtT(f.t) : ""} · ${esc(f.by)}${f.party ? ", " + esc(f.party) : ""} · ${esc(whenT(f.at))}</div>${f.note ? `<div class="note">“${esc(f.note)}”</div>` : ""}<div class="row acts"><button class="ghost sm" data-fdone="${esc(f.fid)}">Done</button></div></div>`).join("")}</div>` : "";
   document.querySelectorAll("#rchips [data-f]").forEach(b => b.onclick = () => { RQ.f = b.dataset.f; lsSet("ks.reqs", RQ); renderRequests(); });
   const byId = rid => all.find(r => r.rid === rid);
@@ -2500,17 +2500,17 @@ function renderPlayers(d) {
   PL.address = d.address; PL.addressLan = d.address_lan;
   if (PL.code && (!d.code || PL.expires <= Date.now() / 1000)) PL.code = null;  // used, replaced or expired
   const codeBox = PL.code ? `<div class="aibox" style="margin-top:12px">
-      <div class="hint">In Encore: <b>station → System → Karaoke Studio</b> (or the host area on a phone). Type this address and code, and a name for that player.</div>
+      <div class="hint">In KaraPOW!: <b>station → System → Karaoke Studio</b> (or the host area on a phone). Type this address and code, and a name for that player.</div>
       <div class="row" style="margin-top:8px;align-items:baseline;gap:18px">${PL.addressLan ? `<div><div class="hint">Studio address: a tablet, laptop or kit (home Wi-Fi or Tailscale)</div><div style="font-weight:600;font-size:17px;user-select:all">${esc(PL.addressLan)}</div>
-        <div class="hint" style="margin-top:4px">Encore on this server: <span style="user-select:all">${esc(PL.address)}</span></div></div>` : `<div><div class="hint">Studio address</div><div style="font-weight:600;font-size:17px;user-select:all">${esc(PL.address)}</div></div>`}
+        <div class="hint" style="margin-top:4px">KaraPOW! on this server: <span style="user-select:all">${esc(PL.address)}</span></div></div>` : `<div><div class="hint">Studio address</div><div style="font-weight:600;font-size:17px;user-select:all">${esc(PL.address)}</div></div>`}
       <div><div class="hint">Pairing code</div><div class="paircode" id="paircode">${esc(PL.code.slice(0, 4))}-${esc(PL.code.slice(4))}</div></div></div>
       <div class="row"><span class="hint" id="codeleft">${codeLeft()}</span><button class="ghost sm" id="nocode">Cancel the code</button></div></div>` : "";
   const ps = d.players;
   $("#players").innerHTML = `<div class="ctl" style="margin-bottom:18px">
       <div class="row" style="justify-content:space-between"><b style="font-size:16px">Connect a player</b><button class="primary sm" id="newcode">${PL.code ? "New code" : "Connect a player"}</button></div>
-      <div class="hint" style="margin-top:6px">Link an Encore (the party app) to ${esc(d.studio_name)}: it sends song requests, lyric flags and what was sung, and gets the requests' answers back. Each player gets its own key; nobody copies keys around. A code works once, for 10 minutes.</div>${codeBox}</div>
+      <div class="hint" style="margin-top:6px">Link a KaraPOW! (the party app) to ${esc(d.studio_name)}: it sends song requests, lyric flags and what was sung, and gets the requests' answers back. Each player gets its own key; nobody copies keys around. A code works once, for 10 minutes.</div>${codeBox}</div>
     <h2>Linked players</h2>
-    ${ps.length ? `<table class="ptable"><thead><tr><th>Player</th><th>Last seen</th><th class="c-opt">Encore</th><th class="c-opt">Waiting to send</th><th class="c-opt">Linked</th><th title="Party auto-make (below): this player's parties may have songs made and published by the studio itself">May auto-make</th><th></th></tr></thead><tbody>
+    ${ps.length ? `<table class="ptable"><thead><tr><th>Player</th><th>Last seen</th><th class="c-opt">KaraPOW!</th><th class="c-opt">Waiting to send</th><th class="c-opt">Linked</th><th title="Party auto-make (below): this player's parties may have songs made and published by the studio itself">May auto-make</th><th></th></tr></thead><tbody>
       ${ps.map(p => `<tr><td><b>${esc(p.name)}</b>${p.preset ? ' <span class="tag" title="ENCORE_TOKEN in the studio\'s settings">preset (server config)</span>' : ""}<div class="hint">${esc(p.player.slice(0, 8))}${p.contract && p.contract.split(".")[0] !== d.contract.split(".")[0] ? ` · <span style="color:var(--bad)">contract ${esc(p.contract)}: update one of them</span>` : ""}</div></td>
         <td>${esc(ago(p.last_seen))}</td><td class="c-opt">${esc(p.encore || "?")}</td><td class="c-opt">${p.backlog == null ? '<span class="hint">not reported</span>' : p.backlog ? `${p.backlog} item${p.backlog === 1 ? "" : "s"}` : "nothing"}</td>
         <td class="c-opt">${esc(whenT(p.created))}</td>
@@ -2614,7 +2614,7 @@ async function loadAutomake() {
   const c = d.settings, mins = s => Math.round(s / 6) / 10;
   box.innerHTML = `<div class="ctl">
     <label class="switch"><input type="checkbox" id="amon" ${c.on ? "checked" : ""}> Party auto-make ${c.on ? '<span class="tag good">on</span>' : '<span class="tag">off</span>'}</label>
-    <div class="hint" style="margin-top:6px">When a party's host turns on <b>Auto-make missing songs</b> in Encore, a guest's request for a song the library doesn't have is made and published by the studio by itself: it searches, picks the video and lyrics the way the Make page does, and makes it. A song that clears the quality floor goes out without review, marked <span class="tag quick">quick make, not reviewed</span> in Songs; one below it waits for a look. It never replaces a published song. Only for players you allow in the list above ("May auto-make"); never for agents.</div>
+    <div class="hint" style="margin-top:6px">When a party's host turns on <b>Auto-make missing songs</b> in KaraPOW!, a guest's request for a song the library doesn't have is made and published by the studio by itself: it searches, picks the video and lyrics the way the Make page does, and makes it. A song that clears the quality floor goes out without review, marked <span class="tag quick">quick make, not reviewed</span> in Songs; one below it waits for a look. It never replaces a published song. Only for players you allow in the list above ("May auto-make"); never for agents.</div>
     <div class="amgrid">${AM_FIELDS.map(([k, label, unit]) => `<label>${esc(label)}<span class="row" style="gap:6px"><input type="number" id="am-${k}" min="${d.limits[k][0]}" max="${d.limits[k][1]}" value="${esc(c[k])}"><span>${esc(unit)}</span></span></label>`).join("")}</div>
     <div class="row" style="margin-top:12px"><button class="primary sm" id="amsave">Save limits</button>
       <span class="hint">This hour: <b>${d.hour}</b> · last 24 h: <b>${d.day}</b>${d.minutes ? ` · a song asked for now: about <b>${d.minutes} min</b>` : ""} · a make takes ${mins(d.make_seconds.local)} min here${d.make_seconds.remote ? `, ${mins(d.make_seconds.remote)} min on the helper` : ""}</span></div>
@@ -2637,8 +2637,8 @@ async function loadProfiles() {
     ${ps.map(p => p.deleted ? `<tr style="opacity:.6"><td><i>deleted</i>${p.merged_into ? ' <span class="hint">(merged into another profile)</span>' : ""}<div class="hint">${esc(p.uid.slice(0, 8))}</div></td><td>${esc(ago(p.last))}</td><td>${esc(p.players.join(", "))}</td><td class="c-opt"></td></tr>`
       : `<tr><td><b>${p.photo ? `<img src="/api/profiles/${esc(p.uid)}/photo?v=${esc(p.photo.slice(0, 12))}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;border:2px solid ${/^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "var(--line)"}">` : `<span style="color:${/^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "inherit"}">●</span>`} ${esc(p.name || "(no name yet)")}</b><div class="hint">${esc(p.uid.slice(0, 8))}</div></td>
         <td>${esc(ago(p.last))}</td><td>${esc(p.players.join(", "))}</td><td class="c-opt">${p.pin ? "set" : "–"}</td></tr>`).join("")}</tbody></table>
-    <p class="hint">Profiles are made and used in Encore (favourites, lyric styles, what they sang); the studio keeps a backup (their profile picture too) and shares them between linked players. Deleting one in Encore deletes it here and on every player; Encore's "Download my data" gives a singer everything kept about them.</p>`
-    : `<div class="empty">No singer profiles yet. Singers make one in Encore; linked players back them up here.</div>`;
+    <p class="hint">Profiles are made and used in KaraPOW! (favourites, lyric styles, what they sang); the studio keeps a backup (their profile picture too) and shares them between linked players. Deleting one in KaraPOW! deletes it here and on every player; KaraPOW!'s "Download my data" gives a singer everything kept about them.</p>`
+    : `<div class="empty">No singer profiles yet. Singers make one in KaraPOW!; linked players back them up here.</div>`;
 }
 
 // ---------- agents: keys with scopes (agents.py, AGENTS.md) ----------
@@ -2706,7 +2706,7 @@ async function renderFlags(id, j) {
   const open = d.flags.filter(f => !f.dismissed);
   if (!open.length) { box.style.display = "none"; return; }
   box.style.display = "";
-  box.innerHTML = `<div class="row" style="justify-content:space-between"><b>⚑ Flagged in Encore (${open.length})</b><button class="ghost sm" id="flagsdone" title="You've looked at all of them: they stop counting as needing a fix">All done</button></div>
+  box.innerHTML = `<div class="row" style="justify-content:space-between"><b>⚑ Flagged in KaraPOW! (${open.length})</b><button class="ghost sm" id="flagsdone" title="You've looked at all of them: they stop counting as needing a fix">All done</button></div>
     <div class="hint" style="margin:4px 0 6px">Guests said the lyrics were off while singing. Their lines are marked ⚠ in the editor below (timing and words weren't changed). Fix what's wrong, then mark them done.</div>
     ${open.map(f => `<div class="fl"><b>${f.line_no ? "Line " + f.line_no : f.t == null && f.line == null ? "The whole song" : "Line not found"}</b>${f.t != null ? ` · at ${fmtT(f.t)}` : ""} · ${esc(FLAG_KIND[f.kind] || f.kind)} · ${esc(f.by)}${f.party ? ", " + esc(f.party) : ""}${f.version ? ` · sung in “${esc(f.version)}”` : ""} · <span class="hint">${esc(whenT(f.at))}</span>
       ${f.t != null ? `<button class="ib" data-fplay="${f.t}" title="Play from just before it">▶</button>` : ""}<button class="ghost sm" data-fdone="${esc(f.fid)}" style="padding:2px 8px;font-size:12px">Done</button>${f.note ? `<div>“${esc(f.note)}”</div>` : ""}</div>`).join("")}`;
@@ -2734,7 +2734,7 @@ async function loadWeak() {
   box.hidden = !d.items.length; if (box.hidden) return;
   const card = it => `<div class="prcard" data-prcard="${esc(it.id)}"><img src="/api/jobs/${esc(it.id)}/print/card?v=${esc(it.rev)}" alt="" loading="lazy"><div class="t">${esc(it.artist)} – ${esc(it.title)}</div>
     <div class="m">${it.weak ? "Hard to read" : "No face found"} · <a class="lnk" href="#jobs/${esc(it.id)}">Open</a></div><div class="row" style="gap:6px"><button class="ghost sm" data-prdo="fine">Fine</button><button class="ghost sm" data-prdo="next">Another frame</button></div></div>`;
-  box.innerHTML = `<b>Pictures to look at</b> <span class="hint">${d.items.length} left. What Encore shows of these songs on the TV: hard to read, or without a face.</span><div class="prcards">${d.items.slice(0, 12).map(card).join("")}</div>${d.items.length > 12 ? `<button class="ghost sm" data-prmore>The next twelve</button>` : ""}`;
+  box.innerHTML = `<b>Pictures to look at</b> <span class="hint">${d.items.length} left. What KaraPOW! shows of these songs on the TV: hard to read, or without a face.</span><div class="prcards">${d.items.slice(0, 12).map(card).join("")}</div>${d.items.length > 12 ? `<button class="ghost sm" data-prmore>The next twelve</button>` : ""}`;
   const wire = c => c.querySelectorAll("[data-prdo]").forEach(b => b.onclick = async () => {
     const id = c.dataset.prcard, it = d.items.find(x => x.id === id), fine = b.dataset.prdo === "fine";
     c.querySelectorAll("button").forEach(x => x.disabled = true);
