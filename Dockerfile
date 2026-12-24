@@ -1,4 +1,4 @@
-# Karaoke Studio in a container. Needs an NVIDIA GPU and the NVIDIA Container Toolkit on the host;
+# KaraPOW! Studio in a container. Needs an NVIDIA GPU and the NVIDIA Container Toolkit on the host;
 # see docker-compose.example.yml.
 FROM node:22-bookworm-slim AS node
 

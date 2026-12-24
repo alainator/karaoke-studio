@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the Karaoke Studio GPU helper on a Linux PC with an NVIDIA card (tested on CachyOS/Arch).
+# Install the KaraPOW! Studio GPU helper on a Linux PC with an NVIDIA card (tested on CachyOS/Arch).
 #
 #   bash install-helper.sh <studio server address>      e.g. bash install-helper.sh 192.168.1.10
 #
@@ -25,7 +25,7 @@ command -v nvidia-smi >/dev/null || { echo "nvidia-smi not found: install the NV
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
 echo "== 2/6 code"
-if [ -d "$DIR/.git" ]; then git -C "$DIR" pull --ff-only; else git clone https://github.com/alainator/karaoke-studio "$DIR"; fi
+if [ -d "$DIR/.git" ]; then git -C "$DIR" pull --ff-only; else git clone https://github.com/alainator/karapow-studio "$DIR"; fi
 cd "$DIR"
 
 echo "== 3/6 Python + PyTorch (CUDA) + packages (a few GB, takes a while)"
@@ -39,7 +39,7 @@ if [ ! -f .env ] || ! grep -q '^HELPER_TOKEN=' .env; then
   TOKEN=$(venv/bin/python -c "import secrets; print(secrets.token_urlsafe(32))")
   umask 077
   cat >> .env <<EOF
-# Karaoke Studio GPU helper
+# KaraPOW! Studio GPU helper
 HELPER_TOKEN=$TOKEN
 HELPER_ALLOW=$SERVER
 EOF
@@ -73,7 +73,7 @@ echo "== 6/6 service + firewall"
 mkdir -p "$HOME/.config/systemd/user"
 cat > "$HOME/.config/systemd/user/karaoke-helper.service" <<EOF
 [Unit]
-Description=Karaoke Studio GPU helper (takes songs from the studio when its GPU is busy)
+Description=KaraPOW! Studio GPU helper (takes songs from the studio when its GPU is busy)
 
 [Service]
 WorkingDirectory=$DIR

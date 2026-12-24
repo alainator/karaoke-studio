@@ -5,8 +5,8 @@ self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim(
 self.addEventListener("fetch", function () { /* (network as usual) */ });
 self.addEventListener("push", function (e) {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: "Karaoke Studio", body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Karaoke Studio", {
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: "KaraPOW! Studio", body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "KaraPOW! Studio", {
     body: d.body || "", icon: "/static/pwa/icon-192.png", badge: "/static/pwa/icon-192.png", tag: d.tag || undefined,
     data: { url: d.url || "/" },
   }));

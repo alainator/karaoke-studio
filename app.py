@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Karaoke Studio (2026-11-17): make karaoke songs from official music videos, preview, publish to the library.
+"""KaraPOW! Studio (2026-11-17): make karaoke songs from official music videos, preview, publish to the library.
 
     python -I app.py [--host 127.0.0.1] [--port 5570]      (settings: .env, see .env.example)
 
@@ -6320,7 +6320,7 @@ def notify(title, body, url="/"):
         for s in list(d.get("subs") or []):
             try:
                 r = _webpush("send", data=json.dumps({"sub": s["sub"], "payload": {"title": title, "body": body, "url": url},
-                                                       "vapid": d["vapid"], "subject": "https://github.com/alainator/karaoke-studio"}))
+                                                       "vapid": d["vapid"], "subject": "https://github.com/alainator/karapow-studio"}))
             except Exception as e:
                 log.warning("push: %s", e); continue
             if r.get("status") in (404, 410):
@@ -6374,7 +6374,7 @@ async def push_unsubscribe(req: Request):
 @app.post("/api/push/test")
 async def push_test(req: Request):
     check_origin(req)
-    notify("Karaoke Studio", "Notifications work on this device.", "/#requests")
+    notify("KaraPOW! Studio", "Notifications work on this device.", "/#requests")
     return {"ok": True}
 
 
@@ -6775,7 +6775,7 @@ async def players_export_prepare(player: str, req: Request):
                 update_catalog()
             cat_bytes = open(os.path.join(LIB, catalog.CATALOG), "rb").read()
             prog = lambda d, t: job.update(done=d, total=t)
-            job["plan"] = bundle.plan(player, STORE.studio_id(), C.STUDIO_NAME or "Karaoke Studio", LIB, cat_bytes,
+            job["plan"] = bundle.plan(player, STORE.studio_id(), C.STUDIO_NAME or "KaraPOW! Studio", LIB, cat_bytes,
                                       _export_answers(player), catalog.files_of, file_etag, HASHES,
                                       have=None if everything else STORE.get_have(player), everything=everything,
                                       part_bytes=part_bytes, progress=prog)
@@ -7319,7 +7319,7 @@ def manifest():
     def icon(name, size, purpose):
         b = open(f"{HERE}/static/pwa/{name}", "rb").read()
         return {"src": "data:image/png;base64," + base64.b64encode(b).decode(), "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
-    m = {"name": C.STUDIO_NAME if getattr(C, "STUDIO_NAME", "") else "Karaoke Studio", "short_name": "Studio", "start_url": "/",
+    m = {"name": C.STUDIO_NAME if getattr(C, "STUDIO_NAME", "") else "KaraPOW! Studio", "short_name": "Studio", "start_url": "/",
          "scope": "/", "display": "standalone", "background_color": "#15111c", "theme_color": "#15111c",
          "description": "Make karaoke songs, answer the party's requests, fix lyrics.",
          "icons": [icon("icon-192.png", 192, "any"), icon("icon-512.png", 512, "any"), icon("icon-maskable-512.png", 512, "maskable")]}

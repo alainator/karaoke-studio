@@ -1,6 +1,6 @@
 ---
 name: karaoke-triage
-description: Find which Karaoke Studio songs need work and in what order - songs with lines marked ⚠, songs the studio couldn't follow by ear, failed songs - and summarize them or work through them. Use when asked which songs need fixing, for an overview or report of the library or a batch, or to go through the songs that need work.
+description: Find which KaraPOW! Studio songs need work and in what order - songs with lines marked ⚠, songs the studio couldn't follow by ear, failed songs - and summarize them or work through them. Use when asked which songs need fixing, for an overview or report of the library or a batch, or to go through the songs that need work.
 ---
 
 # Which songs need work

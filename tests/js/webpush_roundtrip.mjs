@@ -20,7 +20,7 @@ d.setAuthTag(ct.subarray(ct.length - 16));
 const plain = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
 if (plain.subarray(0, plain.length - 1).toString() !== msg || plain[plain.length - 1] !== 2) { console.error("decrypt mismatch"); process.exit(1); }
 const v = vapidKeys();
-const h = vapidHeader(sub.endpoint, v, "https://github.com/alainator/karaoke-studio");
+const h = vapidHeader(sub.endpoint, v, "https://github.com/alainator/karapow-studio");
 const [, jwt] = h.match(/t=([^,]+)/), [hd, bd, sg] = jwt.split(".");
 const claims = JSON.parse(Buffer.from(bd, "base64url"));
 const p = Buffer.from(v.public, "base64url");

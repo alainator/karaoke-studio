@@ -1,12 +1,12 @@
-# Karaoke Studio
+# KaraPOW! Studio
 
-![Karaoke Studio: search, preview with word-by-word lyrics, and the waveform lyrics editor](docs/demo.gif)
+![KaraPOW! Studio: search, preview with word-by-word lyrics, and the waveform lyrics editor](docs/demo.gif)
 
 <sub>The video and thumbnails are blurred in this demo for copyright; in the app they show normally.</sub>
 
 Turn an official music video into a karaoke video, with the vocals removed and the lyrics lighting up word by word.
 
-Karaoke Studio makes the songs for **KaraPOW!**, the karaoke party app, and the two connect to each other: guests' requests at the party reach the studio, and the songs it publishes come back to the party, with what KaraPOW!'s singing score, guide vocals and duets need. The videos themselves are plain files (an `.mp4` with `.ass` lyrics), so other karaoke apps that play videos with subtitles may play them too.
+KaraPOW! Studio makes the songs for **KaraPOW!**, the karaoke party app, and the two connect to each other: guests' requests at the party reach the studio, and the songs it publishes come back to the party, with what KaraPOW!'s singing score, guide vocals and duets need. The videos themselves are plain files (an `.mp4` with `.ass` lyrics), so other karaoke apps that play videos with subtitles may play them too.
 
 Type `Artist - Title` (or paste a YouTube link). The studio finds the music video on YouTube and the lyrics on [LRCLIB](https://lrclib.net), removes the vocals on your GPU, and times every word to the singing. You preview it in the browser, fix anything you want, and publish.
 
@@ -95,7 +95,7 @@ verified; don't rely on this table for licensing).
 ## Setup
 
 ```sh
-git clone https://github.com/alainator/karaoke-studio && cd karaoke-studio
+git clone https://github.com/alainator/karapow-studio && cd karapow-studio
 python3.12 -m venv venv
 venv/bin/pip install torch torchaudio torchvision --index-url https://download.pytorch.org/whl/cu128   # match your driver
 venv/bin/pip install -r requirements.txt
@@ -121,7 +121,7 @@ For songs made with older versions: `venv/bin/python -I deploy/check-library.py`
 
 On the other PC (Arch/CachyOS):
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/alainator/karaoke-studio/main/deploy/install-helper.sh
+curl -fsSLO https://raw.githubusercontent.com/alainator/karapow-studio/main/deploy/install-helper.sh
 bash install-helper.sh <studio server IP>
 ```
 It installs about 10 GB and prints a secret. Then, on the studio server:
@@ -139,7 +139,7 @@ player API (`/api/encore/`), described with JSON Schemas and sample exchanges in
 (this repo has the master copy; `contract/make_fixtures.py` regenerates the samples with the studio's own code).
 
 **Linking a player.** On the **Players** tab, *Connect a player* shows the studio's address and a one-time code (8
-characters, 10 minutes, one use). Type both into KaraPOW! (station → System → Karaoke Studio). Each player gets its own
+characters, 10 minutes, one use). Type both into KaraPOW! (station → System → KaraPOW! Studio). Each player gets its own
 key, kept only as a hash here; *Unlink* stops it at once. For a Docker setup without clicking, `ENCORE_TOKEN` in `.env`
 (and the same value as `STUDIO_TOKEN` in KaraPOW!'s) is one more player, "preset".
 

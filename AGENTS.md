@@ -1,6 +1,6 @@
-# Karaoke Studio for agents
+# KaraPOW! Studio for agents
 
-Karaoke Studio makes karaoke videos and is built so an agent can do the checking and fixing that comes after: find
+KaraPOW! Studio makes karaoke videos and is built so an agent can do the checking and fixing that comes after: find
 the lines it marked ⚠, listen and look at where they are really sung, retime or retype them, and leave notes for
 the person who makes the final calls. People can also do all of it by hand in the web editor; both ways edit the same
 songs, with the same Undo, and every edit is signed with who made it.

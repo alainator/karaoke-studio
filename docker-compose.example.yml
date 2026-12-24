@@ -1,4 +1,4 @@
-# Karaoke Studio with Docker:  cp docker-compose.example.yml docker-compose.yml && cp .env.example .env
+# KaraPOW! Studio with Docker:  cp docker-compose.example.yml docker-compose.yml && cp .env.example .env
 # (edit both), then  docker compose up -d --build   and open http://127.0.0.1:5570
 services:
   karaoke-studio:

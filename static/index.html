@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Karaoke Studio</title>
+<title>KaraPOW! Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='12' r='8' fill='%23ffd23f'/%3E%3Crect x='14' y='18' width='4' height='12' rx='2' fill='%23ffd23f'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/theme.css">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
@@ -353,7 +353,7 @@ async function api(path, opts = {}) {
 // ---- the Studio app (PWA): install it, and a notification on this device for each guest's request ----
 let installEvt = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; appBar(); });
-window.addEventListener("appinstalled", () => { installEvt = null; toast("Installed: open Karaoke Studio from your apps"); appBar(); });
+window.addEventListener("appinstalled", () => { installEvt = null; toast("Installed: open KaraPOW! Studio from your apps"); appBar(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", {scope: "/"}).then(() => appBar()).catch(() => {});
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -2500,7 +2500,7 @@ function renderPlayers(d) {
   PL.address = d.address; PL.addressLan = d.address_lan;
   if (PL.code && (!d.code || PL.expires <= Date.now() / 1000)) PL.code = null;  // used, replaced or expired
   const codeBox = PL.code ? `<div class="aibox" style="margin-top:12px">
-      <div class="hint">In KaraPOW!: <b>station → System → Karaoke Studio</b> (or the host area on a phone). Type this address and code, and a name for that player.</div>
+      <div class="hint">In KaraPOW!: <b>station → System → KaraPOW! Studio</b> (or the host area on a phone). Type this address and code, and a name for that player.</div>
       <div class="row" style="margin-top:8px;align-items:baseline;gap:18px">${PL.addressLan ? `<div><div class="hint">Studio address: a tablet, laptop or kit (home Wi-Fi or Tailscale)</div><div style="font-weight:600;font-size:17px;user-select:all">${esc(PL.addressLan)}</div>
         <div class="hint" style="margin-top:4px">KaraPOW! on this server: <span style="user-select:all">${esc(PL.address)}</span></div></div>` : `<div><div class="hint">Studio address</div><div style="font-weight:600;font-size:17px;user-select:all">${esc(PL.address)}</div></div>`}
       <div><div class="hint">Pairing code</div><div class="paircode" id="paircode">${esc(PL.code.slice(0, 4))}-${esc(PL.code.slice(4))}</div></div></div>

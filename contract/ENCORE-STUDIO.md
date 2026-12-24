@@ -1,6 +1,6 @@
-# Encore ⇄ Karaoke Studio contract (draft 1, 2026-11-20)
+# Encore ⇄ KaraPOW! Studio contract (draft 1, 2026-11-20)
 
-Karaoke Studio makes karaoke songs (video + lyrics) and publishes them to a library folder. Encore is the party app that
+KaraPOW! Studio makes karaoke songs (video + lyrics) and publishes them to a library folder. Encore is the party app that
 plays them. They are one project and must work perfectly together, but the Studio's output stays generic (plain .mp4 +
 .ass + a documented catalog) so other players can use it too.
 
@@ -126,7 +126,7 @@ behind its own login, e.g. Authentik).
 Made for self-hosters: nobody copies keys around.
 1. In the Studio web app (admins only), "Connect a player" shows a one-time pairing code (8 characters, no look-alike
    letters, valid 10 minutes, one use) and the address to type into Encore.
-2. In Encore (station → System → Karaoke Studio, host only; also the phone's host area), the host types the Studio's
+2. In Encore (station → System → KaraPOW! Studio, host only; also the phone's host area), the host types the Studio's
    address and the code, and a name for this player (default: "Encore on <hostname>").
 3. Encore calls `POST /api/encore/pair` `{"code": "...", "name": "Ken's kit", "player": "<Encore instance uuid>",
    "encore": "<Encore version>", "contract": "<CONTRACT_VERSION>"}` (no bearer) → `{"token": "...", "studio":

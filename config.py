@@ -75,14 +75,14 @@ GPU_HELPER_URL = env("GPU_HELPER_URL", "").rstrip("/")
 GPU_HELPER_NAME = env("GPU_HELPER_NAME", "helper PC")
 HELPER_TOKEN = env("HELPER_TOKEN", "")      # shared secret, the same value on both machines
 USE_LOCAL_GPU = env("USE_LOCAL_GPU", "1") != "0"   # 0 = send every job to the helper (testing)
-USER_AGENT = env("STUDIO_USER_AGENT", "karaoke-studio/0.1 (+https://github.com/alainator/karaoke-studio)")
+USER_AGENT = env("STUDIO_USER_AGENT", "karaoke-studio/0.1 (+https://github.com/alainator/karapow-studio)")
 
 # ---- players (Encore; contract/ENCORE-STUDIO.md) ----
 # where the studio keeps what players send (linked players, song requests, lyric flags, plays): encore.db in here
 DATA = env("KARAOKE_DATA", os.path.dirname(env("KARAOKE_LOGS", os.path.join(HERE, "data", "logs"))))
 # the web app's own address, given to linked players so their host view can link here (empty: no link)
 STUDIO_PUBLIC_URL = env("STUDIO_PUBLIC_URL", "").strip().rstrip("/")
-STUDIO_NAME = env("STUDIO_NAME", "Karaoke Studio").strip()[:80] or "Karaoke Studio"
+STUDIO_NAME = env("STUDIO_NAME", "KaraPOW! Studio").strip()[:80] or "KaraPOW! Studio"
 # the address a player types in, shown by "Connect a player": for Encore in Docker on the same machine, the studio's
 # name on the network the two share (README: "Players")
 ENCORE_STUDIO_ADDRESS = env("ENCORE_STUDIO_ADDRESS", "http://karaoke-studio:5570").strip().rstrip("/")

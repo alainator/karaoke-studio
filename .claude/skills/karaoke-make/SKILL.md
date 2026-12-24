@@ -1,6 +1,6 @@
 ---
 name: karaoke-make
-description: Make new karaoke songs in Karaoke Studio - search for the music video and the lyrics, pick the right ones (right song, version and language, full length, lyrics that match), and queue them with ks. Use when asked to make, add or create karaoke songs or videos, or given a list of songs to make.
+description: Make new karaoke songs in KaraPOW! Studio - search for the music video and the lyrics, pick the right ones (right song, version and language, full length, lyrics that match), and queue them with ks. Use when asked to make, add or create karaoke songs or videos, or given a list of songs to make.
 ---
 
 # Making songs

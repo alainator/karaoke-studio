@@ -1,9 +1,9 @@
 ---
 name: karaoke-fix
-description: Fix a Karaoke Studio song's lyric timing and words the way a person does in the web editor - find the lines marked ⚠ (or the ones the person says are wrong), see where they are really sung (by ear and in a spectrogram picture), move, stretch, retype, split or join them with ks, check again, leave notes, and report what changed. Use when asked to fix, check, correct, retime or clean up a karaoke song, its lyrics or its timing.
+description: Fix a KaraPOW! Studio song's lyric timing and words the way a person does in the web editor - find the lines marked ⚠ (or the ones the person says are wrong), see where they are really sung (by ear and in a spectrogram picture), move, stretch, retype, split or join them with ks, check again, leave notes, and report what changed. Use when asked to fix, check, correct, retime or clean up a karaoke song, its lyrics or its timing.
 ---
 
-# Fixing a song in Karaoke Studio
+# Fixing a song in KaraPOW! Studio
 
 You edit through `ks` (`tools/ks` in the Studio's repository; see AGENTS.md for setup), which calls the same API as
 the web editor. Every edit is saved at once, rebuilds the song's subtitles, is signed with your agent's name, and can

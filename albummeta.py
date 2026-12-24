@@ -13,7 +13,7 @@ a later one (the original album rather than a compilation or a reissue).
 """
 import json, re, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 
-UA = "EncoreKaraokeStudio/1.0 ( https://github.com/alainator/karaoke-studio )"
+UA = "EncoreKaraokeStudio/1.0 ( https://github.com/alainator/karapow-studio )"
 MB = "https://musicbrainz.org/ws/2"
 CAA = "https://coverartarchive.org"
 ITUNES = "https://itunes.apple.com/search"

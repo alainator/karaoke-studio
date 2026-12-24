@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ks: Karaoke Studio from the command line, for agents (and anyone in a terminal). AGENTS.md says how to use it well.
+"""ks: KaraPOW! Studio from the command line, for agents (and anyone in a terminal). AGENTS.md says how to use it well.
 
 Everything the web app's song page and editor do, through the same API, so edits behave exactly as there:
 moving or stretching a line clears its ⚠, the subtitles are rebuilt, every edit is signed with who made it and can
@@ -388,7 +388,7 @@ def cmd_status(a):
     fix = [j for j in done if (j.get("to_check") or 0) > 0]
     failed = [j for j in js if j["status"] == "failed"]
     g = st["gpus"]
-    line = (f"Karaoke Studio: {len(done)} songs ({sum(1 for j in done if j.get('published'))} published), "
+    line = (f"KaraPOW! Studio: {len(done)} songs ({sum(1 for j in done if j.get('published'))} published), "
             f"{len(fix)} with lines to fix ({sum(j.get('to_check') or 0 for j in fix)} lines), {len(failed)} failed; "
             f"making: {', '.join(j['artist'] + ' - ' + j['title'] for j in run) or 'nothing'}"
             f"{f', {len(q)} queued' if q else ''}; GPU {g['local']} {st['gpu_free_gb']} GB free"
@@ -884,7 +884,7 @@ def cmd_import(a):
 def lrclib(path):
     for k in range(4):
         try:
-            req = urllib.request.Request("https://lrclib.net" + path, headers={"User-Agent": "karaoke-studio-ks/1.0 (+https://github.com/alainator/karaoke-studio)"})
+            req = urllib.request.Request("https://lrclib.net" + path, headers={"User-Agent": "karaoke-studio-ks/1.0 (+https://github.com/alainator/karapow-studio)"})
             return json.load(urllib.request.urlopen(req, timeout=30))
         except urllib.error.HTTPError as e:
             if e.code == 429 and k < 3:

@@ -1,4 +1,4 @@
-# Karaoke Studio
+# KaraPOW! Studio
 
 Read [AGENTS.md](AGENTS.md): how to check and fix songs with `tools/ks`, what an agent key allows, the rules (never
 clear ⚠ marks or publish unless the key allows it and the person asked), notes, the quality bar, and how to verify by
