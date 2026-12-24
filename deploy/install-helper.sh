@@ -89,7 +89,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now karaoke-helper
 systemctl --user restart karaoke-helper
 if command -v ufw >/dev/null && sudo ufw status | grep -q "Status: active"; then
-  sudo ufw allow from "$SERVER" to any port $PORT proto tcp comment 'karaoke studio -> gpu helper'
+  sudo ufw allow from "$SERVER" to any port $PORT proto tcp comment 'karapow studio -> gpu helper'
 elif command -v firewall-cmd >/dev/null && sudo firewall-cmd --state >/dev/null 2>&1; then
   sudo firewall-cmd --permanent --add-rich-rule="rule family=ipv4 source address=$SERVER port port=$PORT protocol=tcp accept"
   sudo firewall-cmd --reload

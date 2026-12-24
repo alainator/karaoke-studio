@@ -1,8 +1,8 @@
 # KaraPOW! Studio
 
-![KaraPOW! Studio: search, preview with word-by-word lyrics, and the waveform lyrics editor](docs/demo.gif)
+![KaraPOW! Studio: search, preview with word-by-word lyrics, and the lyrics editor, where a line is dragged to where it's sung](docs/demo.webp)
 
-<sub>The video and thumbnails are blurred in this demo for copyright; in the app they show normally.</sub>
+<sub>The song in this demo is made up: no real music, video or lyrics. The wait while the song is made is cut out.</sub>
 
 Turn an official music video into a karaoke video, with the vocals removed and the lyrics lighting up word by word.
 
