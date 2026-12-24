@@ -6,7 +6,7 @@
 
 Turn an official music video into a karaoke video, with the vocals removed and the lyrics lighting up word by word.
 
-Karaoke Studio makes the songs for [Encore](https://github.com/alainator/encore), the karaoke party app, and the two connect to each other: guests' requests at the party reach the studio, and the songs it publishes come back to the party, with what Encore's singing score, guide vocals and duets need. The videos themselves are plain files (an `.mp4` with `.ass` lyrics), so other karaoke apps that play videos with subtitles may play them too.
+Karaoke Studio makes the songs for **KaraPOW!**, the karaoke party app, and the two connect to each other: guests' requests at the party reach the studio, and the songs it publishes come back to the party, with what KaraPOW!'s singing score, guide vocals and duets need. The videos themselves are plain files (an `.mp4` with `.ass` lyrics), so other karaoke apps that play videos with subtitles may play them too.
 
 Type `Artist - Title` (or paste a YouTube link). The studio finds the music video on YouTube and the lyrics on [LRCLIB](https://lrclib.net), removes the vocals on your GPU, and times every word to the singing. You preview it in the browser, fix anything you want, and publish.
 
@@ -27,8 +27,8 @@ Type `Artist - Title` (or paste a YouTube link). The studio finds the music vide
 - **Shares the GPU.** A song waits until the card has room (it says who holds it: Ollama, a game…), and pauses when another program needs the card, then carries on where it was; songs made by hand and party requests go before an import's.
 - **Party auto-make.** With your OK (per linked player), a party's request for a missing song is found, made and published by the studio in a few minutes, picked the way the Make page picks; songs below a quality floor wait for a look, and quick makes are marked until someone checks them.
 - **Keeps the library tidy.** *Remove from the library…* (a song's page, or any song in the Library tab) deletes exactly that song's files, its versions' too, and keeps the studio copy to publish again; *Refresh library* rebuilds the players' catalog after files were added or removed by hand and says what changed (`ks remove-from-library`, `ks refresh-library`).
-- **Draws every song a picture.** Frames of the song's own video, chosen by rule (sharp, bright, a face if there is one) and drawn once like a page from the comics of the singer's country: manga dots for Japan, a tidy album page for France, a woodcut or a photo story elsewhere. Encore shows them on the TV before you sing. A picture came out badly? *Another frame* on the song's page, or go through *Pictures to look at* on the Review tab. Off until you turn it on (`KARAOKE_PRINTS=1`; see *Players*).
-- **Made for Encore.** Link the Encore party app (or any player that speaks [the contract](contract/ENCORE-STUDIO.md)): guests' song requests land in a Requests list, lyric flags from the party mark the lines to fix, and what was sung counts in the Library. Each published song also gets its sung melody (`.pitch.json`, with the instrumental's loudness) for singing scores and its separated vocals (`.vocals.m4a`) for guide vocals; the studio can also score whether a singer sang the words, and the Library shows each song's best grade.
+- **Draws every song a picture.** Frames of the song's own video, chosen by rule (sharp, bright, a face if there is one) and drawn once like a page from the comics of the singer's country: manga dots for Japan, a tidy album page for France, a woodcut or a photo story elsewhere. KaraPOW! shows them on the TV before you sing. A picture came out badly? *Another frame* on the song's page, or go through *Pictures to look at* on the Review tab. Off until you turn it on (`KARAOKE_PRINTS=1`; see *Players*).
+- **Made for KaraPOW!** Link the KaraPOW! party app (or any player that speaks [the contract](contract/ENCORE-STUDIO.md)): guests' song requests land in a Requests list, lyric flags from the party mark the lines to fix, and what was sung counts in the Library. Each published song also gets its sung melody (`.pitch.json`, with the instrumental's loudness) for singing scores and its separated vocals (`.vocals.m4a`) for guide vocals; the studio can also score whether a singer sang the words, and the Library shows each song's best grade.
 
 ## Languages
 
@@ -89,7 +89,7 @@ verified; don't rely on this table for licensing).
 ## Requirements
 
 - Linux with an NVIDIA GPU (about 9 GB free per song), Python 3.12, ffmpeg and Node.js. Other GPUs aren't tested; see [CONTRIBUTING.md](CONTRIBUTING.md#hardware).
-- Somewhere to play the songs: Encore (see *Players*). Publishing writes them to a library folder (`.mp4` videos with `.ass` subtitles and a `catalog.json`), so other karaoke apps that play a folder of videos with subtitles may play them too. The studio works on its own for previews.
+- Somewhere to play the songs: KaraPOW! (see *Players*). Publishing writes them to a library folder (`.mp4` videos with `.ass` subtitles and a `catalog.json`), so other karaoke apps that play a folder of videos with subtitles may play them too. The studio works on its own for previews.
 - Optional: [Ollama](https://ollama.com) for the AI lyrics and romaji checks.
 
 ## Setup
@@ -131,38 +131,38 @@ sudo systemctl restart karaoke-studio
 ```
 The helper only accepts the studio server, and only with the secret. It updates itself from GitHub whenever the studio runs newer code.
 
-## Players (Encore)
+## Players (KaraPOW!)
 
 The studio's songs are plain files (`.mp4`, `.ass`) plus a documented catalog (`catalog.json` in the library root, a
-`.words.json`, a `.pitch.json` and a `.vocals.m4a` per song), so any player can use them. Encore also talks to the studio through the
+`.words.json`, a `.pitch.json` and a `.vocals.m4a` per song), so any player can use them. KaraPOW! also talks to the studio through the
 player API (`/api/encore/`), described with JSON Schemas and sample exchanges in [`contract/`](contract/ENCORE-STUDIO.md)
 (this repo has the master copy; `contract/make_fixtures.py` regenerates the samples with the studio's own code).
 
 **Linking a player.** On the **Players** tab, *Connect a player* shows the studio's address and a one-time code (8
-characters, 10 minutes, one use). Type both into Encore (station → System → Karaoke Studio). Each player gets its own
+characters, 10 minutes, one use). Type both into KaraPOW! (station → System → Karaoke Studio). Each player gets its own
 key, kept only as a hash here; *Unlink* stops it at once. For a Docker setup without clicking, `ENCORE_TOKEN` in `.env`
-(and the same value as `STUDIO_TOKEN` in Encore's) is one more player, "preset".
+(and the same value as `STUDIO_TOKEN` in KaraPOW!'s) is one more player, "preset".
 
 **What players send.** Song requests show on the **Requests** tab (with a count in the menu): *Find and make* opens the
 Make tab with the search filled in, and the request then follows that song (being made, ready, published); *We have
 it* and *Decline* answer it. Lyric flags ("the words light up late here") put a ⚠ on that line with a note like
-"Encore: late (Sam, Friday at Ken's)" and show as *Flagged in Encore* on the song's page and in *Needs fixing*; they
+"Encore: late (Sam, Friday at Ken's)" and show as *Flagged in KaraPOW!* on the song's page and in *Needs fixing*; they
 never change timing or words. Plays count in the Library's *Sung* column and in `catalog.json`.
 
 **Removing a song.** *Remove from the library…* lists the files first: every file the catalog names for the song and
-its versions, nothing else. An Encore reading the library folder drops it at once, a linked one on its next library
+its versions, nothing else. A KaraPOW! reading the library folder drops it at once, a linked one on its next library
 sync (every 10 minutes, or *Sync now*). The studio copy stays unless ticked away; Publish puts it back. *Refresh
 library* rebuilds `catalog.json` after files were added or removed by hand and lists what changed (videos put there by
 hand with no studio song can't be listed: it names those).
 
 **Party auto-make.** Off by default. On the **Players** tab: *Party auto-make* (with limits: songs per hour and per
 day, the longest song, only if a graphics card is free within N minutes, the quality floor) and, per linked player,
-*May auto-make*. When both are on and the party's host turned *Auto-make missing songs* on in Encore, a request for a
+*May auto-make*. When both are on and the party's host turned *Auto-make missing songs* on in KaraPOW!, a request for a
 song the studio doesn't have is searched, picked (`autopick.py`: the Make page's own rules, kept identical by a test),
 made and, if at least 60% of its lines were heard in place (the 10th percentile of songs people published; the floor is
 a setting) and no lines are crammed, published without review, signed "auto-make for <player>". Songs list:
 *quick make, not reviewed* (and a filter) until a person marks it checked. Below the floor it waits as made ("needs a
-look"); it never replaces a published song. Encore sees the stage and an ETA (from the queue and the measured make
+look"); it never replaces a published song. KaraPOW! sees the stage and an ETA (from the queue and the measured make
 times) and keeps the guest's place meanwhile (contract §2.2b). Agents can't turn it on or start it.
 
 **Melody files.** Publishing writes `<name>.pitch.json` in the background (CREPE on the song's separated vocals: about
@@ -206,17 +206,17 @@ for this one, and your correction lasts. Songs published before get theirs one a
 into the library with `--into-library`. What draws them, and under which licences, stands in
 [`comics/README.md`](comics/README.md).
 
-**Networking (Docker).** Encore reaches the studio over a private network that only the two containers join:
+**Networking (Docker).** KaraPOW! reaches the studio over a private network that only the two containers join:
 ```yaml
 # in both compose files
 services:
-  karaoke-studio:           # (in Encore's file: the encore service)
+  karaoke-studio:           # (in KaraPOW!'s file: the encore service)
     networks: [karaoke_link]
 networks:
   karaoke_link:
     external: true          # made once: docker network create --internal karaoke_link
 ```
-Encore's `STUDIO_URL` (or the address typed when linking) is then `http://karaoke-studio:5570`, which is also what
+KaraPOW!'s `STUDIO_URL` (or the address typed when linking) is then `http://karaoke-studio:5570`, which is also what
 *Connect a player* shows (`ENCORE_STUDIO_ADDRESS`). `--internal` keeps the network off the internet; the studio keeps
 its other networks. The studio has no login of its own, and a container on that network can reach all of it, not
 only `/api/encore/`. To shut the rest off there, set `ENCORE_ONLY_NETS` to that network's subnet (`docker network
@@ -224,7 +224,7 @@ inspect karaoke_link`; give it a fixed `--subnet` when creating it): requests ar
 subnet may then only use the player API. Check the web app still answers through your proxy afterwards (if Docker
 routes the published port over that network, the proxy gets 403 too; then leave it empty).
 A player elsewhere (a party kit on Tailscale) should get a route that forwards only `/api/encore/` to the studio.
-Settings: `STUDIO_PUBLIC_URL` (the web app's address, shown in Encore's host view), `STUDIO_NAME`, `KARAOKE_DATA`
+Settings: `STUDIO_PUBLIC_URL` (the web app's address, shown in KaraPOW!'s host view), `STUDIO_NAME`, `KARAOKE_DATA`
 (where `encore.db` is kept: default the folder above the logs).
 
 **No network: a USB stick** (contract §2.7, `bundle.py`). A player that can't reach the studio syncs by stick.
@@ -292,7 +292,7 @@ melody, cut at each word, a 40 ms beat grid with no tempo guessing; a word the S
 - You're responsible for what you download and how you use it. This is meant for karaoke at home.
 - LRCLIB is a free community service; please keep `STUDIO_USER_AGENT` meaningful.
 - The lyric renderer is [JavascriptSubtitlesOctopus](https://github.com/libass/JavascriptSubtitlesOctopus).
-- Lyrics come from [LRCLIB](https://lrclib.net) and [kara.moe](https://kara.moe) (Karaoke Mugen). Romanization uses [uroman](https://github.com/isi-nlp/uroman), [cutlet](https://github.com/polm/cutlet), [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) and [ToJyutping](https://github.com/CanCLID/ToJyutping). Traditional / simplified Chinese characters use [OpenCC](https://github.com/BYVoid/OpenCC)'s dictionaries via [opencc-python-reimplemented](https://github.com/yichen0831/opencc-python) (Apache-2.0). The lyrics are set in [Noto Sans](https://notofonts.github.io) (SIL Open Font License), in the cuts the song's letters need, embedded in the subtitle file; each font is downloaded once and checked by its SHA-256 (`fonts.py`). The web app uses [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (SIL Open Font License; licence files in `static/fonts/`), the same as Encore.
+- Lyrics come from [LRCLIB](https://lrclib.net) and [kara.moe](https://kara.moe) (Karaoke Mugen). Romanization uses [uroman](https://github.com/isi-nlp/uroman), [cutlet](https://github.com/polm/cutlet), [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) and [ToJyutping](https://github.com/CanCLID/ToJyutping). Traditional / simplified Chinese characters use [OpenCC](https://github.com/BYVoid/OpenCC)'s dictionaries via [opencc-python-reimplemented](https://github.com/yichen0831/opencc-python) (Apache-2.0). The lyrics are set in [Noto Sans](https://notofonts.github.io) (SIL Open Font License), in the cuts the song's letters need, embedded in the subtitle file; each font is downloaded once and checked by its SHA-256 (`fonts.py`). The web app uses [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (SIL Open Font License; licence files in `static/fonts/`), the same as KaraPOW!.
 - The comic pictures find faces with [YuNet](https://github.com/opencv/opencv_zoo) (MIT) and set Japanese and Chinese titles in [Dela Gothic One](https://github.com/syakuzen/DelaGothic) (SIL Open Font License); see [`comics/README.md`](comics/README.md).
 
 ## License
