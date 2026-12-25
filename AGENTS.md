@@ -133,6 +133,12 @@ the singer's country. `POST /api/jobs/<id>/print` with `{"action": "frame", "fra
 one (scope `edit`; a correction lasts). `GET /api/prints/weak` lists the ones a person should look at. Change a
 picture only when you were asked to, or when it plainly shows nothing; a style is a matter of taste: leave it to people.
 
+## A video of its own for a song without one
+
+The Studio can't make one by itself yet. An agent that makes or edits one (and later the function that will) works by
+[docs/VIDEO-RULES.md](docs/VIDEO-RULES.md): which shots can be drawn well, what to ask of every picture and take, props with a
+size in numbers, the final check by somebody who didn't make it, and no publishing without the person's yes.
+
 ## Verifying by ear and by picture
 
 You can't listen, but the Studio can, and it can draw what it hears:
