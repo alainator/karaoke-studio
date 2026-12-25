@@ -31,7 +31,7 @@
 :root {
   /* the room (KaraPOW!'s look.css) */
   --ink: #130708; --wall: #2E1115; --ray: #381519; --row: #441F23; --rowhi: #55282D; --key: #592F33; --lip: #3B1A1D; --rule: #714D4F;
-  --lamp: #FFF1DC; --paper: #E4D8C0; --do-lip: #D08E0C; --live-lip: #C93B6B; --sel-lip: #C2AE8E; --blueline: #7FB4DE;
+  --lamp: #FFF1DC; --paper: #E4D8C0; --do-lip: #D08E0C; --live-lip: #C93B6B; --sel-lip: #C2AE8E; --blueline: #7FB4DE; --mat: rgba(255, 241, 220, .035); --mat2: rgba(255, 241, 220, .085);
   --bg: var(--wall); --surface: var(--row); --raised: var(--key); --line: var(--rule);
   --text: var(--lamp); --muted: #DCCBB8; --accent: #FFC42E; --on-accent: #1B0D08; --accent-edge: var(--ink);
   --wipe: #FF7FA8; --good: #9BE3BC; --focus: #FFC42E; --scrim: rgba(19, 7, 8, .8);
@@ -73,7 +73,9 @@
 * { box-sizing: border-box; }
 html { scrollbar-color: var(--line) var(--bg); }
 body { margin: 0; color: var(--text); font-family: var(--font-body); font-size: var(--fs-m); line-height: 1.45; -webkit-font-smoothing: antialiased;
-  background: var(--bg); }
+  /* the desk: a cutting mat in the room's red, a fine line every 20 px and a stronger one every 100 */
+  background: linear-gradient(var(--mat2) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(90deg, var(--mat2) 1px, transparent 1px) 0 0 / 100px 100px,
+    linear-gradient(var(--mat) 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, var(--mat) 1px, transparent 1px) 0 0 / 20px 20px, var(--bg); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
@@ -136,7 +138,9 @@ button.sm { padding: 3px 12px calc(3px + 3px); font-size: var(--fs-s); border-ra
 .rstat.declined, .rstat.failed { border-color: var(--bad); color: var(--bad); }
 .nbadge { background: #FF6B9A; color: var(--ink); font-weight: 800; }
 .status { font-weight: 800; }
-.status.done { color: var(--good); } .status.failed { color: var(--bad); } .status.running { color: var(--wipe); } .status.queued { color: var(--text); } .status.cancelled { color: var(--muted); }
+.status.done { color: var(--good); }
+/* published: the stamp on a finished page */
+.stamp { display: inline-block; padding: 1px 8px 2px; border: 2px solid currentColor; outline: 1px solid currentColor; outline-offset: 2px; margin: 2px 8px 2px 3px; font: 400 12px/1.35 var(--font-sign); transform: rotate(-3deg); color: var(--good); } .status.failed { color: var(--bad); } .status.running { color: var(--wipe); } .status.queued { color: var(--text); } .status.cancelled { color: var(--muted); }
 
 /* ---------- surfaces: cards, panels, tables ---------- */
 .card, .req { background: var(--surface); border: var(--bw) solid var(--ink); border-radius: var(--r-l); }
@@ -147,7 +151,12 @@ button.sm { padding: 3px 12px calc(3px + 3px); font-size: var(--fs-s); border-ra
 .ctl, .makebar { background: var(--surface); border: var(--bw) solid var(--ink); border-radius: var(--r-l); }
 .makebar { box-shadow: var(--shadow-s); }
 .aibox { border: var(--bw) solid var(--ink); border-left: 7px solid var(--accent); border-radius: 0; background: var(--rowhi); }
-.empty { color: var(--muted); background: transparent; border: 3px dashed var(--line); border-radius: var(--r-l); font-weight: 700; }
+/* nothing here: somebody says so, in a balloon */
+.empty { position: relative; width: fit-content; max-width: min(560px, 100%); margin: 14px auto 44px; color: var(--ink); background: #FFF8EA; border: 4px solid var(--ink); border-radius: 34px; font-weight: 700; }
+.list .empty, .reqs .empty { align-self: center; }
+div.empty.empty { padding: 20px 34px; }
+.empty::after { content: ""; position: absolute; left: 58%; bottom: -30px; width: 34px; height: 34px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M2 0V4Q8 22 29 31Q21 17 25 4V0z' fill='%23FFF8EA'/%3E%3Cpath d='M2 2V4Q8 22 29 31Q21 17 25 4V2' fill='none' stroke='%23130708' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+.empty a { color: #1D4E89; } .empty .hint { color: #55433A; }
 table { border-collapse: collapse; }
 th { color: var(--muted); font-weight: 800; font-size: var(--fs-s); }
 th, td { border-bottom: 1px solid var(--line); }

@@ -31,20 +31,26 @@ header h1 a { color: inherit; text-decoration: none; display: flex; align-items:
 .sign .pics i:last-child { clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%); }
 @media (max-width: 600px) { .sign { height: 76px; margin: -14px 0 12px; } .sign h2 { font-size: 25px; } .sign .name { flex-basis: 70%; padding: 0 38px 0 14px; } .sign p { display: none; }
   .sign.song { height: auto; min-height: 112px; margin-top: 8px; } .sign.song .name { padding-block: 12px; } .sign.song p { display: block; font-size: 15px; } .sign .pics i:nth-child(n+2) { display: none; } .sign .pics i:first-child { clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%); } }
-/* how a song is made, on the Make page while nothing is searched */
+/* how a song is made, on the Make page while nothing is searched: one page of manuscript paper on which the same work is pencilled, inked, coloured */
 .how[hidden] { display: none; }
-.how { display: flex; margin-top: 26px; background: var(--ink); padding: 5px; }
-.how div { flex: 1; min-width: 0; min-height: 190px; padding: 18px 44px 18px 40px; margin-left: -29px; background-color: var(--row); clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%); }
-.how div:first-child { margin-left: 0; padding-left: 20px; clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%); } .how div:last-child { clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%); }
-.how b { display: block; font: 400 26px/1.05 var(--font-sign); margin-bottom: 8px; } .how span { color: var(--text); }
-.how div:last-child { background-color: var(--paper); --dot: rgba(19, 7, 8, .1); color: var(--ink); } .how div:last-child span { color: var(--ink); }
-@media (max-width: 700px) { .how { flex-direction: column; gap: 5px; } .how div, .how div:first-child, .how div:last-child { margin: 0; padding: 14px 16px; min-height: 0; clip-path: none; } }
+.how { margin-top: 26px; }
+.how .strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.how figure { margin: 0; border: 4px solid var(--ink); background: #F6EFDF; min-width: 0; display: flex; flex-direction: column; }
+.how figure:first-child { border: 2px dashed #5E97C6; }
+.how svg { display: block; width: 100%; height: auto; }
+.how figcaption { padding: 10px 14px 13px; border-top: 3px solid var(--ink); color: var(--ink); font-weight: 600; flex: 1; background: #FFF8EA; }
+.how figure:first-child figcaption { border-top: 2px dashed #5E97C6; }
+.how b { display: block; font: 400 23px/1.1 var(--font-sign); margin-bottom: 4px; } .how em { font-style: normal; float: right; font-weight: 700; font-size: 13px; color: #3A5E7D; margin-top: 5px; }
+.how figure:last-child figcaption { background: #FFC42E; } .how figure:last-child em { color: var(--ink); }
+@media (max-width: 700px) { .how .strip { grid-template-columns: 1fr; } .how svg { max-height: 150px; } }
 a.back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 700; padding: 6px 10px 6px 0; border-radius: var(--r-s); }
 a.back:hover { color: var(--accent); }
 .detail-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
 .detail-head h2 { margin: 0; font-size: var(--fs-xxl); line-height: 1.1; }
 nav { display: flex; gap: 4px; flex-wrap: wrap; }
 nav button { background: none; border: 0; color: var(--text); padding: 7px 13px 9px; border-radius: var(--r-m); font-weight: 700; display: inline-flex; align-items: center; }
+nav button svg { width: 18px; height: 18px; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+@media (max-width: 1080px) { nav button svg { display: none; } }
 nav button:hover { background: var(--wall); }
 nav button.on { background: var(--lamp); color: var(--ink); font-weight: 800; box-shadow: inset 0 -4px 0 var(--sel-lip); }
 #gpu { margin-left: auto; color: var(--muted); font-size: var(--fs-s); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -79,8 +85,9 @@ h2 { font-size: var(--fs-xl); line-height: 1.15; margin: 28px 0 10px; color: var
 .makebar input { flex: 1 1 160px; padding: 8px 12px; font-size: var(--fs-m); }
 .makebar select { padding: 8px 10px; font-size: 14px; max-width: 100%; border-radius: var(--r-s); }
 .jobs .card { cursor: pointer; }
-.steps { display: flex; gap: 0; margin-top: 7px; max-width: 420px; }
-.steps i { height: 12px; flex: 1; margin-left: -4px; background: var(--ink); clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.steps { display: flex; gap: 0; margin-top: 7px; max-width: 460px; }
+.steps i { flex: 1; margin-left: -5px; padding: 3px 0; text-align: center; font: 700 12px/1.3 var(--font-body); color: var(--muted); background: var(--ink); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.steps i.d, .steps i.a { color: var(--ink); }
 .steps i.d { background: var(--lamp); } .steps i.a { background: #FF6B9A; }
 .status { font-size: var(--fs-xs); }
 .player { position: relative; background: #000; overflow: hidden; outline: 3px solid var(--ink); }
@@ -114,7 +121,7 @@ dialog.ask .row { justify-content: flex-end; margin-top: 14px; }
 .pub label.chk { display: flex; gap: 8px; align-items: center; justify-content: flex-start; font-size: 14px; margin: 8px 0 0; color: var(--text); flex-wrap: wrap; }
 .lyr .t { font-size: 14px; }
 .spinner { display: inline-block; width: 14px; height: 14px; border-width: 2px; border-style: solid; border-radius: 50%; vertical-align: -2px; }
-.ctl h3, .editor h3 { margin: 0 0 4px; font-size: var(--fs-l); }
+.ctl h3, .editor h3 { margin: 0 0 6px; font-size: var(--fs-xl); } h3 .job { font: 700 var(--fs-m)/1 var(--font-body); color: var(--muted); letter-spacing: 0; word-spacing: 0; margin-left: 6px; }
 .edwrap { max-height: 440px; overflow: auto; margin-top: 10px; border-top: 1px solid var(--line); scrollbar-width: thin; }
 .edtab td { padding: 4px 4px; }
 .edtab tr:hover td { background: rgba(255, 255, 255, .025); }
@@ -277,8 +284,11 @@ a.lnk:hover { text-decoration: underline; }
 .fmsec { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
 .fmsec h4 { margin: 0 0 4px; font-size: var(--fs-l); }
 .fmshots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
-.fmshot { background: var(--wall); border: 2px solid var(--ink); border-radius: 0; padding: 8px; min-width: 0; overflow-wrap: anywhere; }
-.fmshot.odd { border-color: var(--warn); }
+/* (a storyboard: numbered panels on manuscript paper, notes beside them in pencil) */
+.board { --muted: #55433A; --subtle: #55433A; --field: #FFF8EA; --field-edge: #8A7560; --placeholder: #6E5B4C; --text: var(--ink); --raised: var(--ink); margin-top: 10px; }
+.board .fmshots { margin-top: 0; } .board .tag { color: var(--lamp); } .board .tag.warn { color: #FFB445; } .board .fmsees { color: #2C1D18; } .board .hint { color: #55433A; }
+.fmshot { background: #FFF8EA; border: 3px solid var(--ink); border-radius: 0; padding: 8px; min-width: 0; overflow-wrap: anywhere; }
+.fmshot.odd { box-shadow: 0 0 0 4px #E08A00; }
 .fmshot img, .fmshot video, .fmnone { width: 100%; aspect-ratio: 16/9; object-fit: cover; outline: 2px solid var(--ink); background: #130708; display: block; }
 .fmnone { display: grid; place-items: center; color: var(--subtle); font-size: var(--fs-s); }
 .fmshot .t { font-weight: 700; margin-top: 6px; } .fmshot .m { font-size: var(--fs-s); color: var(--muted); margin-top: 3px; }
@@ -292,13 +302,13 @@ a.lnk:hover { text-decoration: underline; }
 <header>
   <h1><a href="#make"><b style="font-weight:400">KaraPOW<i>!</i></b> <span>Studio</span></a></h1>
   <nav>
-    <button data-v="make" class="on">Make</button>
-    <button data-v="jobs">Songs</button>
-    <button data-v="lib">Library</button>
-    <button data-v="requests" title="Songs guests asked for in KaraPOW!">Requests<span class="nbadge" id="reqbadge"></span></button>
-    <button data-v="review" title="Line timings ks or an agent changed or asked about: listen and say which is right">Review<span class="nbadge" id="revbadge"></span></button>
-    <button data-v="players" title="Players linked to the studio (KaraPOW!)">Players</button>
-    <button data-v="agents" title="Keys for AI agents (and scripts) that check and fix songs through the studio's API">Agents</button>
+    <button data-v="make" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l5 9.5-3.4 7h-3.2L7 12z"/><path d="M12 3v8.6"/><circle cx="12" cy="13" r="1.4"/><path d="M9.6 21.5h4.8"/></svg>Make</button>
+    <button data-v="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h12v14H8z"/><path d="M8 7H4v14h12v-4"/><path d="M8 9.5h12M14 3v6.5"/></svg>Songs</button>
+    <button data-v="lib"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM8 4h4v16H8z"/><path d="M13 5.2l3.8-1 4 15.3-3.8 1z"/></svg>Library</button>
+    <button data-v="requests" title="Songs guests asked for in KaraPOW!"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12h-9l-5 5v-5H3z"/><path d="M7.5 10h9"/></svg>Requests<span class="nbadge" id="reqbadge"></span></button>
+    <button data-v="review" title="Line timings ks or an agent changed or asked about: listen and say which is right"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M8 10.5l2 2 3.4-4"/></svg>Review<span class="nbadge" id="revbadge"></span></button>
+    <button data-v="players" title="Players linked to the studio (KaraPOW!)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12"/><path d="M8 21h8M10.5 8.5v5l4-2.5z"/></svg>Players</button>
+    <button data-v="agents" title="Keys for AI agents (and scripts) that check and fix songs through the studio's API"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4 20 7.500 8.500 19z"/><path d="M14 6.500l3.500 3.500M4 20h16"/></svg>Agents</button>
   </nav>
   <div id="gpu"></div>
 </header>
@@ -312,7 +322,14 @@ a.lnk:hover { text-decoration: underline; }
     </form>
     <p class="hint">Finds the official music video and timed lyrics. Pick one of each, then Make. A pasted YouTube link uses that video and names the song from its title. Latin-alphabet languages, Japanese, Korean and Mandarin Chinese (romanized, with the original line shown above). <a class="lnk" href="#make/import" id="implink">Import a list…</a> (a YouTube playlist, or many songs at once)</p>
     <div id="results"></div>
-    <div class="how" id="how"><div class="dots"><b>1. Find</b><span>Type artist and title. The Studio looks for the official video and timed words.</span></div><div class="dots"><b>2. Pick</b><span>Take one of each, or keep what it suggests.</span></div><div class="dots"><b>3. Make</b><span>The voice goes, the words light up in time. Then it's ready for the party.</span></div></div>
+    <div class="how sheet" id="how"><div class="strip">
+      <figure><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="#5E9BD0" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"><path d="M62 38h150v86H62zM60 41l153-2M64 126l150-3"/><path d="M62 38l150 86M212 38L62 124" stroke-width="1" opacity=".6"/><path d="M122 66v32l28-16zM120 64l1 36"/><circle cx="214" cy="92" r="37"/><circle cx="215" cy="91" r="39.500" stroke-width="1.2"/><path d="M174 92h82M214 50v84" stroke-width="1" opacity=".6"/><path d="M240 119l36 34M236 123l36 34M276 153l-4 4"/><path d="M196 78c5-8 14-12 23-11" stroke-width="1.6"/><path d="M30 20h40M26 24h30M250 22l40 3M34 150h22" stroke-width="1" opacity=".7"/></g></svg>
+        <figcaption><em>Pencils</em><b>1. Find</b>Type artist and title. The Studio looks for the official video and timed words.</figcaption></figure>
+      <figure><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="#5E9BD0" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity=".8"><path d="M20 30h280M20 142h280M36 14v142M286 14v142"/></g><g stroke="#130708" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.500" fill="#fff"><path d="M52 42l118-8 6 84-118 8z"/><path d="M98 62l2 34 30-19z" fill="#130708"/><path d="M190 30h78v108h-78z"/><path d="M202 48h54M202 62h40M202 76h50" stroke-width="3" fill="none"/><path d="M202 93h54M202 107h34" stroke-width="6" fill="none"/></g><g stroke="#130708" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" fill="#fff"><path d="M238 152l-13-29 24-54 12 5-11 58z" fill="#130708"/><path d="M249 69l14-34 13 6-15 33z"/><path d="M238 152l6-30" stroke="#fff" stroke-width="2"/></g><path d="M212 154c8-3 16-4 26-2" fill="none" stroke="#130708" stroke-linejoin="round" stroke-linecap="round" stroke-width="3"/></svg>
+        <figcaption><em>Inks</em><b>2. Pick</b>Take one video and one set of words, or keep what it suggests.</figcaption></figure>
+      <figure><svg viewBox="0 0 320 170" aria-hidden="true"><defs><pattern id="hd" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.500" cy="4.500" r="2" fill="#C2185B"/></pattern></defs><path d="M0 0h320v170H0z" fill="#FF6B9A"/><path d="M0 0h320v170H0z" fill="url(#hd)" opacity=".55"/><path d="M160 6l19 31 38-24-6 42 52-11-32 36 56 13-54 17 29 36-50-16 1 40-33-27-20 33-17-34-37 25 7-41-55 13 35-34-57-14 57-16-31-37 50 11-3-40 34 25z" fill="#FFC42E" stroke="#130708" stroke-linejoin="round" stroke-linecap="round" stroke-width="4"/><g transform="rotate(28 160 88)" stroke="#130708" stroke-linejoin="round" stroke-linecap="round" stroke-width="4"><path d="M148 88h24l-5 62h-14z" fill="#2E1115"/><circle cx="160" cy="66" r="27" fill="#FFF1DC"/><path d="M134 72h52v14h-52z" fill="#62BAFF"/><path d="M142 48l36 30M136 60l28 22M155 40l30 24M178 48l-36 28M186 60l-28 22" stroke-width="2" fill="none"/></g></svg>
+        <figcaption><em>Colors</em><b>3. Make</b>The voice goes, the words light up in time. Then it's ready for the party.</figcaption></figure>
+    </div></div>
     </div>
     <div id="importpane" style="display:none"></div>
   </section>
@@ -848,12 +865,13 @@ function renderImport() {
 }
 
 // ---------- jobs ----------
+const STEP_ART = ["Script", "Layout", "Pencils", "Inks", "Print"];   // the same five steps, as a comic's
 const STEP_NAMES = {queued: "Waiting", lyrics: "Getting lyrics", download: "Downloading video", separate: "Removing vocals", align: "Lining up lyrics", render: "Finishing", romaji: "Checking lyrics with AI", done: "Ready"};
 let jobsTimer = null, currentJob = null;
 function stepBar(j) {
   const order = ["lyrics", "download", "separate", "align", "render"];
   const k = j.status === "done" ? 99 : j.step === "romaji" ? order.length - 1 : order.indexOf(j.step);
-  return `<div class="steps">${order.map((s, i) => `<i class="${i < k ? "d" : i === k && j.status === "running" ? "a" : ""}"></i>`).join("")}</div>`;
+  return `<div class="steps">${order.map((s, i) => `<i class="${i < k ? "d" : i === k && j.status === "running" ? "a" : ""}" title="${STEP_NAMES[s]}">${STEP_ART[i]}</i>`).join("")}</div>`;
 }
 // How sure the studio is about a finished song's timing: lines still marked to check, or the share of lines that
 // were heard right where they sit.
@@ -890,7 +908,7 @@ function jobLine(j) {
   return `<div class="card" data-j="${esc(j.id)}"${j.pic ? ` style="--h:${esc(j.pic.hue)}"` : ""}>
     <img src="${j.pic ? `/api/jobs/${esc(j.id)}/print/row?v=${esc(j.pic.rev)}` : `https://i.ytimg.com/vi/${esc(j.yt)}/mqdefault.jpg`}" alt="" loading="lazy" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${esc(j.yt)}/mqdefault.jpg'">
     <div class="in"><div class="t">${esc(j.title)} <span>${esc(j.artist)}</span></div>
-    <div class="status ${esc(j.status)}">${esc(jobState(j))}${queueTags(j)}${j.import ? ` <a class="tag" href="#make/import/${esc(j.import.id)}" onclick="event.stopPropagation()" title="Made from an import (Make → Import a list); the import is kept for 24 hours">import · row ${esc(j.import.n)}</a>` : ""}${j.quick ? ` <span class="tag quick" title="Party auto-make made and published it by itself; nobody has played it through yet">quick make, not reviewed</span>` : ""}${nUp ? ` <span class="tag" title="Made with an older version of the studio; the song's page lists what's better now">↻ ${nUp} improvement${nUp === 1 ? "" : "s"} since</span>` : ""}${confTag(j)}</div>${j.status === "running" || j.status === "queued" ? stepBar(j) : ""}</div>
+    <div class="status ${esc(j.status)}">${j.status === "done" && j.published ? `<span class="stamp">Published</span>` : esc(jobState(j))}${queueTags(j)}${j.import ? ` <a class="tag" href="#make/import/${esc(j.import.id)}" onclick="event.stopPropagation()" title="Made from an import (Make → Import a list); the import is kept for 24 hours">import · row ${esc(j.import.n)}</a>` : ""}${j.quick ? ` <span class="tag quick" title="Party auto-make made and published it by itself; nobody has played it through yet">quick make, not reviewed</span>` : ""}${nUp ? ` <span class="tag" title="Made with an older version of the studio; the song's page lists what's better now">↻ ${nUp} improvement${nUp === 1 ? "" : "s"} since</span>` : ""}${confTag(j)}</div>${j.status === "running" || j.status === "queued" ? stepBar(j) : ""}</div>
     ${canCancel(j) ? `<button class="ghost danger sm cancelbtn" data-cancel="${esc(j.id)}" title="Stop making this song">✕ Cancel</button>` : ""}</div>`;
 }
 async function cancelJob(id) {
@@ -1134,7 +1152,7 @@ function filmHtml(id, d) {
   const w = f.waits, p = f.progress, done = p.shots ? Math.round(50 * (p.pictures + p.takes) / p.shots) : 0, st = f.story, open = f.notes.filter(n => !n.done);
   const ask = f.state === "story?" || f.state === "film?", failed = f.tasks.filter(t => t.state === "failed");
   const cmp = Object.entries(f.audits.compare || {});
-  return `<div class="fmhead"><h3>Its own film</h3><span class="tag ${w.for === "you" || w.for === "stuck" ? "warn" : f.state === "approved" ? "good" : ""}">${f.state === "approved" ? "Finished" : fmWho[w.for] || ""}</span></div>
+  return `<div class="fmhead"><h3>Storyboard <span class="job">its own film</span></h3><span class="tag ${w.for === "you" || w.for === "stuck" ? "warn" : f.state === "approved" ? "good" : ""}">${f.state === "approved" ? "Finished" : fmWho[w.for] || ""}</span></div>
     <div>${esc(w.text)}</div>
     ${f.state === "making" ? `<div class="fmbar"><i style="width:${done}%"></i></div><div class="hint">${p.pictures} of ${p.shots} pictures and ${p.takes} of ${p.shots} moving shots passed their check${f.cut ? `, cut ${f.cut.n}×` : ""}</div>` : ""}
     ${failed.length ? `<div class="hint" style="color:var(--bad)">${esc(failed[failed.length - 1].error)}</div>` : ""}
@@ -1145,13 +1163,13 @@ function filmHtml(id, d) {
       ${ask || f.state === "approved" ? "" : `<div class="hint">You can say something at any time; it's put right before you're asked again.</div>`}
       ${f.state === "story?" ? `<p>${esc(st.told)}</p><div class="hint">${[...st.people, ...st.props, ...st.places].map(t => `<b>${esc(t.name)}</b>: ${esc(t.looks)}`).join("<br>")}</div>` : ""}
       ${f.state === "film?" && f.unchecked ? `<div class="hint"><b>Not checked by anybody:</b> ${esc(f.unchecked)}</div>` : ""}
-      <details ${ask || FM.open.you ? "open" : ""} data-fmopen="you"><summary>${f.shots.length} shots</summary><div class="fmshots">${f.shots.map(s => fmShot(id, f, s, "you")).join("")}</div></details>
+      <details ${ask || FM.open.you ? "open" : ""} data-fmopen="you"><summary>${f.shots.length} shots</summary><div class="sheet board"><div class="fmshots">${f.shots.map(s => fmShot(id, f, s, "you")).join("")}</div></div></details>
       <textarea id="fmall" placeholder="${f.state === "story?" ? "Something about the whole story?" : "Something about the whole film?"}" aria-label="About the whole"></textarea>
       <div class="hint">What you turn down in a film is remembered as a rule for the next ones.</div>
       <div class="row" style="margin-top:8px">${ask ? `<button class="primary" id="fmyes">${f.state === "story?" ? "Yes, draw it" : "Yes, use this film"}</button><button class="ghost" id="fmno">Send it back with my notes</button>` : `<button class="ghost" id="fmno">${f.state === "approved" ? "Send it back with my notes" : "Tell the AI"}</button>`}</div></div>` : ""}
     ${st && f.state !== "story?" ? `<div class="fmsec"><h4>AI review</h4><div class="hint">What it saw in each picture and movement, and what somebody who made nothing of the film saw in the finished cut.</div>
       ${open.length ? `<ul class="fmsees">${open.map(n => `<li><span class="tag warn">open</span> ${n.shot ? `Shot ${esc(n.shot)}: ` : ""}${esc(n.text)} <span class="hint">(${esc(n.by)})</span></li>`).join("")}</ul>` : ""}
-      <details ${FM.open.ai ? "open" : ""} data-fmopen="ai"><summary>Shot by shot</summary><div class="fmshots">${f.shots.map(s => fmShot(id, f, s, "ai")).join("")}</div>
+      <details ${FM.open.ai ? "open" : ""} data-fmopen="ai"><summary>Shot by shot</summary><div class="sheet board"><div class="fmshots">${f.shots.map(s => fmShot(id, f, s, "ai")).join("")}</div></div>
       ${cmp.length ? `<b>The same each time?</b><ul class="fmsees">${cmp.map(([k, a]) => `<li>${esc(k.split(":")[1])}: ${esc(a.what)}${a.odd ? ` <span class="tag warn">odd</span> ${esc(a.odd)}` : ""}</li>`).join("")}</ul>` : ""}</details>
       ${f.notes.some(n => n.done) ? `<details data-fmopen="done" ${FM.open.done ? "open" : ""}><summary>${f.notes.filter(n => n.done).length} notes dealt with</summary><ul class="fmsees">${f.notes.filter(n => n.done).map(n => `<li>${n.shot ? `Shot ${esc(n.shot)}: ` : ""}${esc(n.text)} → ${esc(n.done)}</li>`).join("")}</ul></details>` : ""}</div>` : ""}`;
 }
@@ -1873,7 +1891,7 @@ function renderEditor() {
   const keepNew = $("#newline") ? $("#newline").value : "";  // ... nor lose a line that's being typed
   $("#editor").innerHTML = `
     <div class="row" style="justify-content:space-between">
-      <div><h3>Lyrics editor</h3><div class="hint">Click a line to select it, play, and press <kbd>S</kbd> the moment it's sung: it moves there and the next line is selected, so keep tapping. <kbd>D</kbd> ends it there. <kbd>←</kbd>/<kbd>→</kbd> nudge the selected line 0.1 s (<kbd>Shift</kbd> 1 s), <kbd>L</kbd> loops it, <kbd>[</kbd>/<kbd>]</kbd> slow down or speed up; <kbd>Esc</kbd> deselects. Save to update the preview.</div></div>
+      <div><h3>Lettering <span class="job">the lyrics editor</span></h3><div class="hint">Click a line to select it, play, and press <kbd>S</kbd> the moment it's sung: it moves there and the next line is selected, so keep tapping. <kbd>D</kbd> ends it there. <kbd>←</kbd>/<kbd>→</kbd> nudge the selected line 0.1 s (<kbd>Shift</kbd> 1 s), <kbd>L</kbd> loops it, <kbd>[</kbd>/<kbd>]</kbd> slow down or speed up; <kbd>Esc</kbd> deselects. Save to update the preview.</div></div>
       <div class="row">${ed.dirty ? '<span class="dirty">unsaved changes</span>' : ""}
         <button class="ghost" id="pastebtn" title="Paste the lyrics from a lyrics site (e.g. Genius): fixes words/readings and, from section headers like [Chorus: Name], colours lines by singer; you review every change">${ed.lines.some(l => l.orig) ? "Paste romaji" : "Paste lyrics"}</button>
         ${STATUS.romaji_ai && (ed.lines.some(l => l.orig && /[\u3040-\u30ff]/.test(l.orig)) || !ed.lines.some(l => l.orig)) ? `<button class="ghost" id="aicheck" title="Compares the lyrics with what's actually sung and suggests fixes; you review every change">${ed.lines.some(l => l.orig) ? "Check romaji with AI" : "Check lyrics with AI"}</button>` : ""}
