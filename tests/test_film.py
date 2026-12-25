@@ -438,7 +438,7 @@ class Film(unittest.TestCase):
         env = dict(os.environ, STUDIO_URL=f"http://127.0.0.1:{port}", KS_OUT=os.path.join(_env.ROOT, "ks"), XDG_CONFIG_HOME=os.path.join(_env.ROOT, "conf"))
 
         def runner(agent):
-            r = subprocess.run([sys.executable, "-I", os.path.join(_env.REPO, "tools", "film-agent")], capture_output=True, text=True, env=dict(env, FILM_AGENT=agent), timeout=120)
+            r = subprocess.run([sys.executable, "-I", os.path.join(_env.REPO, "tools", "film-agent")], capture_output=True, text=True, env=dict(env, FILM_AGENT=agent, FILM_AGENT_PAUSE="0.2"), timeout=120)
             self.assertEqual(r.returncode, 0, r.stderr)
             return r.stdout
 
