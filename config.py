@@ -77,6 +77,17 @@ HELPER_TOKEN = env("HELPER_TOKEN", "")      # shared secret, the same value on b
 USE_LOCAL_GPU = env("USE_LOCAL_GPU", "1") != "0"   # 0 = send every job to the helper (testing)
 USER_AGENT = env("STUDIO_USER_AGENT", "karaoke-studio/0.1 (+https://github.com/alainator/karapow-studio)")
 
+# ---- a song's own comic video (film.py; docs/VIDEO-RULES.md) ----
+# optional: the ComfyUI that draws the pictures and moves them, e.g. http://127.0.0.1:8188; several cards, comma-separated,
+# with names if you like: "Server=http://comfyui:8188, Gaming PC=http://192.168.1.20:8188". Empty (default): the function
+# isn't there. The first one is taken to be on the Studio's own card (it waits for songs being made) unless COMFYUI_SHARED=0
+COMFYUI_URL = env("COMFYUI_URL", "").strip()
+COMFYUI_SHARED = env("COMFYUI_SHARED", "1").strip() != "0"
+# nothing is drawn for this many minutes after a song was sung on a linked player (a party has the machine for itself)
+FILM_QUIET_MIN = int(env("FILM_QUIET_MIN", "20"))
+# a card on which other programs (a game, a language model) hold more than this many MiB draws nothing until they're done
+FILM_OTHERS_MIB = int(env("FILM_OTHERS_MIB", "6000"))
+
 # ---- players (Encore; contract/ENCORE-STUDIO.md) ----
 # where the studio keeps what players send (linked players, song requests, lyric flags, plays): encore.db in here
 DATA = env("KARAOKE_DATA", os.path.dirname(env("KARAOKE_LOGS", os.path.join(HERE, "data", "logs"))))

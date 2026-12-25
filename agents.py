@@ -20,6 +20,7 @@ SCOPES = [
     ("edit", "Edit timing and words (move, stretch, retype, split, join, add, delete lines; offset; undo)", True),
     ("notes", "Leave notes on lines and flag lines for you to check", True),
     ("make", "Make new songs (search, queue, cancel)", True),
+    ("film", "Make a comic video of its own for a song that has none (draws for hours; you say yes to the story and to the film)", False),
     ("clear_marks", "Clear ⚠ marks, mark songs \"checked by you\", dismiss player flags", False),
     ("publish", "Publish songs (and rename published ones), remove songs from the library, refresh its catalog", False),
     ("remake", "Remake, change video or lyrics, retry, trim, custom videos, reset to the automatic version", False),
@@ -80,6 +81,9 @@ ROUTES = [
     (("POST",), J + r"/videos/restore", "remake"),
     (("POST",), J + r"/videos/[^/]+/render", "remake"),
     (("DELETE",), J + r"/videos/[^/]+", "remake"),
+    (("POST",), J + r"/film/(answer|say)", ADMIN),                # the person's yes or no, to the story and to the film
+    (("POST",), J + r"/film/[a-z-]+", "film"),
+    (("DELETE",), J + r"/film", "delete"),
     (("DELETE",), J, "delete"),
     (("POST",), r"/api/library/remove-old", "delete"),
     (("POST",), r"/api/library/remove", "publish"),           # (deleting the studio song too: delete as well)

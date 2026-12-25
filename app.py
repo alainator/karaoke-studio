@@ -8,7 +8,7 @@ Search (YouTube + LRCLIB) -> job (pipeline.py subprocess, one at a time on the G
 plays (optionally deleting the older YouTube lyric version), listed in its catalog.json.
 There is no login of its own: put it behind an authenticating reverse proxy, or keep it on 127.0.0.1.
 """
-import argparse, asyncio, glob, hashlib, http.cookiejar, ipaddress, json, math, os, queue, re, secrets, shutil, sqlite3, subprocess, sys
+import argparse, asyncio, functools, glob, hashlib, http.cookiejar, io, ipaddress, json, math, os, queue, re, secrets, shutil, sqlite3, subprocess, sys
 import threading, time, uuid
 import logging, logging.handlers
 import unicodedata, urllib.error, urllib.parse, urllib.request
@@ -51,6 +51,9 @@ import wordfit  # noqa: E402
 import soundmix  # noqa: E402
 import syllables  # noqa: E402
 import reviews  # noqa: E402
+import comfy  # noqa: E402
+import film  # noqa: E402
+import filmcut  # noqa: E402
 
 # what the studio did and when: data/logs/studio.log (5 files of 2 MB kept)
 os.makedirs(C.LOGS, exist_ok=True)
@@ -2489,6 +2492,360 @@ async def publish_version(jid: str, key: str, req: Request):
     return {"name": base, "message": msg}
 
 
+# ---------------- a comic video of its own (film.py; docs/VIDEO-RULES.md) ----------------
+_FILM = {"jobs": set(), "why": {}, "stop": False}       # why: what each card waits for
+FILM_LOOK_S = 600
+_film_wake = threading.Event()
+FILM_LOOK = "Confident black ink outlines with varied line weight, flat colors, dramatic light, slightly rough paper, in the general manner of a printed {name}."
+
+
+def _film_error(fn):
+    """film.py's refusals as answers of the API."""
+    @functools.wraps(fn)
+    async def go(*a, **k):
+        try:
+            return await fn(*a, **k)
+        except film.FilmError as e:
+            raise HTTPException(e.status, str(e)) from None
+    return go
+
+
+def film_song(jid, job):
+    """What a film has to know about its song: its length, the look of the singer's country and its reading order."""
+    out = {"artist": job["artist"], "title": job["title"], "length": round(videoswap.song_length(job_path(jid)), 3)}
+    song = print_song_of(jid, job)
+    S = comicpage.Styles()
+    style = S.style_of(song)
+    return dict(out, lang=song.get("lang"), country=song.get("country"), style=style, look=FILM_LOOK.format(name=S.name(style)),
+                rtl=comicpage.page_of(style, S.params(style), title=job["title"]).get("read") == "rtl")
+
+
+def film_busy():
+    """Why nothing is drawn on the Studio's own card now, or None: songs go first, and a party has the machine for itself."""
+    if slots["local"] is not None or any(j.get("gpu_pref", "auto") != "remote" for j in queued_jobs()):
+        return "a song is being made"
+    if studio_on_gpu():
+        return "the Studio is listening to a song"
+    last = STORE.last_play()
+    if last and time.time() - last < C.FILM_QUIET_MIN * 60:
+        return f"somebody is singing: it goes on {C.FILM_QUIET_MIN} minutes after the last song"
+    return None
+
+
+def film_later(jid):
+    _FILM["jobs"].add(jid)
+    _film_wake.set()
+
+
+def film_card_busy(server, engine, loaded=False):
+    """Why this card draws nothing now, or None. loaded: our own models are on it, and ComfyUI can't tell them from another
+    program's memory, so that is only looked at while they aren't (_film_worker gives the card back every FILM_LOOK_S)."""
+    why = film_busy() if server["shared"] else None
+    if why or loaded:
+        return why
+    try:
+        held = engine.others()
+        if held > C.FILM_OTHERS_MIB and time.time() - engine.freed > 60 and engine.idle():
+            engine.free()              # (models ComfyUI kept from an earlier job, or from before a restart, look just like another program)
+            time.sleep(2)
+            held = engine.others()
+    except comfy.ComfyError as e:
+        return str(e)
+    return f"another program holds {gpuwatch.gb(held)} GB of it" if held > C.FILM_OTHERS_MIB else None
+
+
+def _film_next(server):
+    """(song, its folder, task) of the oldest film with something to do for this card (None: the cuts)."""
+    for jid in sorted(_FILM["jobs"]):
+        try:
+            jd = job_path(jid)
+        except HTTPException:
+            _FILM["jobs"].discard(jid)
+            continue
+        t = film.claim(jd, server is not None, server and server["name"])
+        if t:
+            return jid, jd, t
+    return None
+
+
+def _film_worker(server=None):
+    """One per ComfyUI, and one (server=None) for the cuts, which need no graphics card."""
+    engine, loaded = comfy.Comfy(server["url"]) if server else None, 0.0       # loaded: since when our models are on the card
+    busy = (lambda: film_card_busy(server, engine, bool(loaded)) or (loaded and time.time() - loaded > FILM_LOOK_S and "a look at who else needs it")) if server else film_busy
+    while not _FILM["stop"]:
+        try:
+            why = busy()
+            if server:
+                _FILM["why"][server["name"]] = why
+            got = None if why else _film_next(server)
+            if got:
+                jid, jd, t = got
+                loaded = loaded or (time.time() if server else 0.0)
+                log.info("film %s: %s %s%s", jid, t["kind"], t["of"], f" on {server['name']}" if server else "")
+                film.work(jd, t, engine, stop=lambda: bool(busy()))
+                continue
+            if loaded:
+                loaded = 0.0
+                engine.free()      # (nothing to draw, or somebody else's turn: the card's memory goes back)
+                time.sleep(3)
+                continue
+        except Exception:
+            log.exception("film worker")
+            time.sleep(5)
+        _film_wake.wait(5)
+        _film_wake.clear()
+
+
+def film_start():
+    if not C.COMFYUI_URL:
+        return
+    for jid in os.listdir(JOBS):
+        if ID_RE.match(jid) and os.path.exists(film.folder(os.path.join(JOBS, jid), "film.json")):
+            film.recover(os.path.join(JOBS, jid))
+            _FILM["jobs"].add(jid)
+    for s in comfy.servers() + [None]:
+        threading.Thread(target=_film_worker, args=(s,), daemon=True, name="film " + (s["name"] if s else "cut")).start()
+
+
+def film_view(jid):
+    d = film.load(job_path(jid), must=False)
+    cards = [c["name"] for c in comfy.servers()]
+    if not d:
+        return {"on": bool(C.COMFYUI_URL), "film": None, "cards": cards}
+    v = film.public(d)
+    mine = [c for c in cards if v.get("gpu", "auto") in ("auto", c)]
+    if v["waits"]["for"] == "machine" and not any(t["state"] == "running" for t in v["tasks"]) and mine and all(_FILM["why"].get(c) for c in mine):
+        v["waits"]["text"] += " (waiting: " + "; ".join(f"{c}: {_FILM['why'][c]}" for c in mine) + ")"
+    return {"on": bool(C.COMFYUI_URL), "film": v, "cards": cards}
+
+
+def films_waiting():
+    """How many films wait for the person's yes or no."""
+    n = 0
+    for jid in list(_FILM["jobs"]):
+        try:
+            n += (film.load(job_path(jid), must=False) or {}).get("state") in ("story?", "film?")
+        except (HTTPException, ValueError):
+            pass
+    return n
+
+
+@app.get("/api/films")
+def films_list():
+    """Every film being made or finished, what each waits for, and whether the machines that draw answer."""
+    out = []
+    for jid in sorted(_FILM["jobs"]):
+        try:
+            v, job = film_view(jid)["film"], load(jid)
+        except (HTTPException, film.FilmError):
+            continue
+        if v:
+            out.append({"id": jid, "artist": job["artist"], "title": job["title"], "state": v["state"], "waits": v["waits"], "todo": v["todo"], "progress": v["progress"], "changed": v.get("changed")})
+    return {"on": bool(C.COMFYUI_URL), "films": out}
+
+
+@app.get("/api/films/machines")
+def films_machines():
+    out = []
+    for s in comfy.servers():
+        try:
+            miss = comfy.Comfy(s["url"]).missing()
+            out.append({"name": s["name"], "ok": not miss, "missing": miss})
+        except comfy.ComfyError as e:
+            out.append({"name": s["name"], "ok": False, "error": str(e)})
+    return {"machines": [dict(m, waiting=_FILM["why"].get(m["name"])) for m in out]}
+
+
+@app.get("/api/films/rules")
+def films_rules():
+    return PlainTextResponse(film.rules())
+
+
+@app.get("/api/jobs/{jid}/film")
+def get_film(jid: str):
+    job_path(jid)
+    return film_view(jid)
+
+
+@app.get("/api/jobs/{jid}/film/file/{item}")
+@_film_error
+async def film_file(jid: str, item: str, w: int = 0):
+    """A picture or a take, or the cut ("cut"); w: a picture that wide (JPEG), for the page."""
+    jd = job_path(jid)
+    d = film.load(jd)
+    if item == "cut":
+        p = film.folder(jd, "cut.mp4")
+        if not d["cut"] or not os.path.exists(p):
+            raise HTTPException(404, "not cut yet")
+        return FileResponse(p, media_type="video/mp4", headers={"Cache-Control": "private, max-age=604800"})
+    p = film.folder(jd, film._item(d, item)["file"])
+    keep = {"Cache-Control": "private, max-age=604800"}      # (a picture or take never changes)
+    if item in d["takes"]:
+        return FileResponse(p, media_type="video/mp4", headers=keep)
+    if not w:
+        return FileResponse(p, media_type="image/png", headers=keep)
+
+    def small():
+        im = filmcut.Image.open(p).convert("RGB")
+        im.thumbnail((max(80, min(w, 1360)),) * 2)
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=85)
+        return b.getvalue()
+    return Response(await asyncio.to_thread(small), media_type="image/jpeg", headers=keep)
+
+
+def _png(im):
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    return Response(b.getvalue(), media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+def _film_new(jid, b, by):
+    if not C.COMFYUI_URL:
+        raise HTTPException(400, "this Studio has nothing to draw with: set COMFYUI_URL (README: A video of its own)")
+    job = load(jid)
+    if job["status"] != "done":
+        raise HTTPException(400, "finish making the song first")
+    d = film.new(job_path(jid), film_song(jid, job), b.get("idea"), by)
+    film_later(jid)
+    return d
+
+
+def _film_look(jid, b, by):
+    if b.get("item") == "cut":
+        jd = job_path(jid)
+        d = film.load(jd)
+        film._fresh_cut(d)
+        times = [float(t) for t in (b.get("times") or [])][:24]
+        if not times or not all(0 <= t < d["cut"]["length"] for t in times):
+            raise HTTPException(400, "times: up to 24 seconds of the film")
+        return _png(filmcut.watch(film.folder(jd, "cut.mp4"), times, os.path.join(jd, "lyrics.ass"), os.path.join(HERE, "static", "octopus"),
+                                  cols=min(4, len(times)), width=1280 if len(times) == 1 else 640))
+    return _png(film.look(job_path(jid), str(b.get("item") or ""), b.get("which") or "all", b.get("box")))
+
+
+def _film_check(jid, b, by):
+    ok, bad = film.check(job_path(jid), str(b.get("item") or ""), b.get("check"), by)
+    return {"passed": ok, "wrong": bad}
+
+
+def _film_submit(jid, b, by):
+    d = film.submit(job_path(jid), b.get("unchecked"), by)
+    notify("A film to watch", f"{d['song']['artist']} – {d['song']['title']}: is it good like this?", f"/#jobs/{jid}")
+
+
+def _film_story(jid, b, by):
+    d = film.story(job_path(jid), b.get("story"), by)
+    notify("A story to read", f"{d['song']['artist']} – {d['song']['title']}: may it be drawn like this?", f"/#jobs/{jid}")
+
+
+# what makes a film (scope "film"); the person's yes and no is film_answer
+FILM_DO = {
+    "new": _film_new, "story": _film_story, "look": _film_look, "check": _film_check, "submit": _film_submit,
+    "draw": lambda jid, b, by: film.draw(job_path(jid), b.get("of"), b.get("prompt"), by, b.get("n"), b.get("seed"), b.get("refs"), b.get("base")),
+    "move": lambda jid, b, by: film.move(job_path(jid), b.get("shot"), b.get("prompt"), by, b.get("n"), b.get("seed")),
+    "fix": lambda jid, b, by: {"made": film.fix_take(job_path(jid), str(b.get("item") or ""), b.get("ops"), by) if str(b.get("item") or "").startswith("t")
+                               else film.fix_picture(job_path(jid), str(b.get("item") or ""), str(b.get("from") or ""), b.get("boxes"), by, b.get("soft", 4))},
+    "pick": lambda jid, b, by: film.pick(job_path(jid), str(b.get("item") or ""), by) and None,
+    "shot": lambda jid, b, by: film.change_shot(job_path(jid), b.get("shot"), b.get("change") or {}, by),
+    "cut": lambda jid, b, by: film.cut(job_path(jid), by),
+    "audit-task": lambda jid, b, by: film.audit_task(job_path(jid), b.get("role")),
+    "audit": lambda jid, b, by: {"left": film.audit(job_path(jid), b.get("role"), b.get("answers"), by)},
+    "note-done": lambda jid, b, by: film.note_done(job_path(jid), str(b.get("note") or ""), b.get("how"), by) and None,
+    "cancel": lambda jid, b, by: film.cancel(job_path(jid)),
+    "gpu": lambda jid, b, by: film.set_gpu(job_path(jid), b.get("gpu"), [c["name"] for c in comfy.servers()]) and None,
+}
+
+
+@app.post("/api/jobs/{jid}/film/answer")
+@_film_error
+async def film_answer(jid: str, req: Request):
+    """The person's yes or no. Body: {yes, notes: [{shot, text}]}. A yes to the film makes it a version of the song (not published)."""
+    check_origin(req)
+    b, actor, jd = await req.json(), agents.actor_of(req), job_path(jid)
+    last = film.load(jd)
+    if b.get("yes") and last["state"] == "film?":
+        with lock:
+            job = load(jid)
+            if video_busy(job):
+                raise HTTPException(409, VIDEO_BUSY)
+            if abs(videoswap.song_length(jd) - last["song"]["length"]) > 0.2:
+                raise HTTPException(409, "the song was cut or made again since the film was begun, and its length is another one now")
+            d = film.answer(jd, True, b.get("notes"), actor["name"])
+            what = f"the version “{d['name']}”"
+            claim_video(job, what)
+            _edited(jid, job, actor, what)
+            save(jid, job)
+        run_video(jid, what, lambda progress: film_version(jid, d["name"], progress))
+    else:
+        await asyncio.to_thread(film.answer, jd, bool(b.get("yes")), b.get("notes"), actor["name"])
+    film_later(jid)
+    log.info("film %s: %s by %s", jid, "yes" if b.get("yes") else "no", actor["name"])
+    return film_view(jid)
+
+
+def film_version(jid, name, progress):
+    """The approved film as a version of the song. One that is in the library already keeps its place there (publish again to update it)."""
+    jd = job_path(jid)
+    d = videoswap.version_dir(jd, videoswap.slugify(name))
+    was = videoswap.load_meta(d) or {}
+    inc = job_path(jid, "videos", f"incoming-{int(time.time() * 1000)}")
+    try:
+        os.makedirs(inc)
+        src = os.path.join(inc, "film.mp4")
+        shutil.copyfile(film.folder(jd, "cut.mp4"), src)
+        meta = videoswap.add(jd, "version", name, src, {"kind": "film"}, 0.0, "hold", "hold", progress)
+    finally:
+        shutil.rmtree(inc, ignore_errors=True)
+    if was.get("published_as"):
+        meta.update({k: was[k] for k in ("published", "published_as", "published_by", "lyrics_published") if k in was}, unpublished_changes=True)
+        videoswap.save_meta(d, meta)
+    return f"the film is the version “{name}” now", False
+
+
+@app.post("/api/jobs/{jid}/film/say")
+@_film_error
+async def film_say(jid: str, req: Request):
+    """The person's word on a film while it's being made. Body: {shot (or null), text}."""
+    check_origin(req)
+    b = await req.json()
+    film.say(job_path(jid), b.get("shot"), b.get("text"), agents.actor_of(req)["name"])
+    return film_view(jid)
+
+
+@app.delete("/api/jobs/{jid}/film")
+def film_remove(jid: str, req: Request):
+    """Drop a film and everything drawn for it; a version made from it stays."""
+    check_origin(req)
+    film.remove(job_path(jid))
+    _FILM["jobs"].discard(jid)
+    log.info("film %s removed by %s", jid, agents.actor_of(req)["name"])
+    return {"ok": True}
+
+
+@app.post("/api/jobs/{jid}/film/{action}")
+@_film_error
+async def film_do(jid: str, action: str, req: Request):
+    check_origin(req)
+    fn = FILM_DO.get(action)
+    if not fn:
+        raise HTTPException(404, "no such step")
+    b = await req.json()
+    if not isinstance(b, dict):
+        raise HTTPException(400, "an object, please")
+    job_path(jid)
+    # several checkers can share one key: each says its own name, kept next to the key's
+    by = agents.actor_of(req)["name"] + (f" ({' '.join(str(b['as']).split())[:40]})" if b.get("as") else "")
+    try:
+        r = await asyncio.to_thread(fn, jid, b, by)
+    except (TypeError, ValueError, AttributeError) as e:
+        raise HTTPException(400, f"that isn't understood: {str(e)[:200]}") from None
+    if isinstance(r, Response):
+        return r
+    _film_wake.set()
+    return {"ok": True} if r is None else r
+
+
 @app.get("/api/jobs/{jid}/peaks")
 def peaks(jid: str):
     """Loudness of the vocal stem, 100 values per second (0-255), for the editor's waveform."""
@@ -3608,6 +3965,8 @@ def _finish(jid, rc, err, oom, where, paused=None):
                             adopted = videoswap.adopt(job_path(old), job_path(jid))
                         except Exception:
                             log.exception("couldn't carry the custom videos of %s over", old)
+                        if os.path.isdir(film.folder(job_path(old))) and not os.path.isdir(film.folder(job_path(jid))):
+                            os.replace(film.folder(job_path(old)), film.folder(job_path(jid)))   # (and the film being made for it)
                         shutil.rmtree(job_path(old))
                         log.info("replaced %s with %s", old, jid)
                 except Exception:
@@ -4745,7 +5104,7 @@ def status():
     hh = helper_seen["health"] or {}
     return {"helper_free_gb": round(hh.get("free_mib", 0) / 1024, 1) if hh else None, "helper_gpu": (hh.get("gpu") or "").replace("NVIDIA GeForce ", "") or None,"gpu_free_gb": round(gpu_free_mib() / 1024, 1), "need_gb": NEED_GPU_MIB // 1024,
             "romaji_ai": bool(C.OLLAMA_URL),
-            "requests_open": STORE.q("select count(*) from requests where status='open'")[0][0], "reviews_open": reviews.open_count(),
+            "requests_open": STORE.q("select count(*) from requests where status='open'")[0][0], "films_waiting": films_waiting(), "reviews_open": reviews.open_count(),
             "pitch_pending": pitch_pending(),
             "queue": queue_view(),
             "gpus": {"local": LOCAL_GPU, "local_busy": slots["local"] is not None,
@@ -7353,6 +7712,7 @@ if __name__ == "__main__":
     recover_imports()
     threading.Thread(target=worker, daemon=True).start()
     _pitch_start()   # the pitch files left to write before the restart, and any song missing one (when idle)
+    film_start()     # the comic videos being made (nothing without COMFYUI_URL)
     if C.ALBUM_LOOKUP:
         threading.Thread(target=album_fill, daemon=True, name="album-fill").start()
     if C.PRINTS:

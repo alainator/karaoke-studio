@@ -243,6 +243,20 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
 .prcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin: 10px 0; }
 .prcard img { width: 100%; aspect-ratio: 16/9; border-radius: 4px; background: #130708; }
 .prcard .t { font-weight: 700; margin-top: 4px; } .prcard .m { font-size: var(--fs-s); color: var(--muted); margin-bottom: 4px; }
+/* a comic video of its own: the story as shots, what the AI saw, what the person says */
+.fmbar { height: 6px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 8px 0; } .fmbar i { display: block; height: 100%; background: var(--wipe); }
+.fmhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fmsec { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.fmsec h4 { margin: 0 0 4px; font-size: var(--fs-l); }
+.fmshots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
+.fmshot { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); padding: 8px; min-width: 0; overflow-wrap: anywhere; }
+.fmshot.odd { border-color: var(--warn); }
+.fmshot img, .fmshot video, .fmnone { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 5px; background: #130708; display: block; }
+.fmnone { display: grid; place-items: center; color: var(--subtle); font-size: var(--fs-s); }
+.fmshot .t { font-weight: 700; margin-top: 6px; } .fmshot .m { font-size: var(--fs-s); color: var(--muted); margin-top: 3px; }
+.fmshot textarea, #fmidea, #fmall { width: 100%; border-radius: var(--r-s); padding: 7px 9px; font-size: 14px; margin-top: 6px; min-height: 40px; }
+.fmsees li { margin: 2px 0; } .fmsees { margin: 4px 0 0; padding-left: 18px; font-size: var(--fs-s); color: var(--muted); }
+#film[hidden]{display:none}
 #al-form[hidden],#al-landform[hidden]{display:none}
 </style>
 </head>
@@ -319,6 +333,7 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
     <div class="chips" id="rvchips" style="margin:0 0 10px"></div>
     <p class="hint">Lines whose timing an agent (or ks) changed or wasn't sure about, and words it doubts. Agents can't listen, so they need your ears: play each version (the song with the line lighting up), then say which is right. Picking the one the song doesn't have now puts it in (as an edit: Undo works). Every answer also tells how often each agent gets it right.</p>
     <div id="rvstats" class="hint"></div>
+    <div id="rvfilms" class="ctl" style="margin:0 0 14px" hidden></div>
     <div class="revplayer" id="rvbox" style="display:none">
       <video id="rvv" playsinline preload="auto"></video>
       <div class="rvline" id="rvline"></div>
@@ -430,7 +445,7 @@ window.onhashchange = () => {
 let FONTS = [], STATUS = {};
 async function status() {
   try {
-    const s = await api("/api/status"); STATUS = s; $("#gpu").textContent = `GPU ${s.gpu_free_gb} GB free`; $("#reqbadge").textContent = s.requests_open || ""; $("#revbadge").textContent = s.reviews_open || ""; FONTS = s.fonts || ["/static/octopus/Arial.ttf", "/static/octopus/DroidSansFallback.ttf"];
+    const s = await api("/api/status"); STATUS = s; $("#gpu").textContent = `GPU ${s.gpu_free_gb} GB free`; $("#reqbadge").textContent = s.requests_open || ""; $("#revbadge").textContent = (s.reviews_open || 0) + (s.films_waiting || 0) || ""; FONTS = s.fonts || ["/static/octopus/Arial.ttf", "/static/octopus/DroidSansFallback.ttf"];
     if (s.renderer === false) toast("Lyrics preview needs the renderer: run  python get_renderer.py  on the server", 15000);
   } catch {}
 }
@@ -1041,6 +1056,91 @@ async function loadPrint(id, p) {
   box.querySelector("[data-prstyle]").onchange = e => go({action: "style", style: e.target.value || null});
   if (p.busy) setTimeout(() => { if (currentJob === id) loadPrint(id); }, 4000);
 }
+// ---- a comic video of its own (film.py): the story, the AI's review, yours ----
+const FM = {timer: null, open: {}};
+const fmTyped = box => [...box.querySelectorAll("textarea")].some(t => t.value.trim()) || box.contains(document.activeElement) && /TEXTAREA|SELECT/.test(document.activeElement.tagName);
+const fmWho = {you: "Your turn", agent: "The AI's turn", machine: "Being drawn"};
+function fmGpu(d, cur) {
+  return d.cards.length ? `<label class="hint">Graphics card <select id="fmgpu" class="dispsel" style="width:auto"><option value="auto">Automatic: whichever is free</option>${d.cards.map(c => `<option${c === cur ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : "";
+}
+function fmChecks(f, s) {      // what the AI saw in a shot, and what it turned down on the way
+  const of = s.again || s.id, src = f.shots.find(x => x.id === of), out = [], items = [...Object.values(f.pictures), ...Object.values(f.takes)].filter(x => x.shot === of);
+  for (const [k, i] of [["Picture", src.picture], ["Movement", src.take]]) {
+    const c = i && (f.pictures[i] || f.takes[i]).check; if (!c) continue;
+    out.push(`<li><b>${k}:</b> ${esc(c.what.replace(/[.;\s]+$/, ""))}${c.arms && c.arms.length ? `; ${c.arms.length} hand${c.arms.length > 1 ? "s" : ""} looked at one by one` : "; no hands in it"}</li>`);
+  }
+  const bad = items.filter(x => x.check && !x.check.ok);
+  if (bad.length) out.push(`<li>Turned down ${bad.length}: ${bad.slice(-3).map(x => esc(x.check.wrong)).join("; ")}</li>`);
+  const w = (f.audits.watch || {})[s.id]; if (w) out.push(`<li><b>Final check</b> (${esc(w.by)}): ${esc(w.what)}${w.odd ? ` <span class="tag warn">odd</span> ${esc(w.odd)}` : ""}</li>`);
+  return out.length ? `<ul class="fmsees">${out.join("")}</ul>` : `<div class="m">Nothing checked yet</div>`;
+}
+function fmShot(id, f, s, mode) {      // mode: ai, you
+  const src = s.again ? f.shots.find(x => x.id === s.again) : s, url = (i, w) => `/api/jobs/${esc(id)}/film/file/${esc(i)}${w ? "?w=" + w : ""}`;
+  const pic = src.take && mode === "you" && f.state !== "story?" ? `<video src="${url(src.take)}" poster="${url(src.picture, 460)}" muted loop playsinline controls preload="none"></video>`
+    : src.picture ? `<img src="${url(src.picture, 460)}" alt="" loading="lazy">` : f.state === "story?" ? "" : `<div class="fmnone">not drawn yet</div>`;
+  const odd = f.notes.some(n => n.shot === s.id && !n.done);
+  return `<div class="fmshot${odd ? " odd" : ""}">${pic}<div class="t">${esc(s.id)} · ${mmss(s.at)}${s.page ? ' <span class="tag">page</span>' : ""}${s.risky ? ' <span class="tag warn">risky</span>' : ""}</div>
+    <div>${esc(s.line)}</div>${mode === "ai" ? fmChecks(f, s) : `<div class="m">${esc(s.feel)} · ${esc(s.seen)} · ${esc(s.time)}${s.was ? `<br><span class="tag">changed since your yes</span> It was: ${s.was.line !== s.line ? esc(s.was.line) + " " : ""}${esc(s.was.seen)}` : ""}</div>
+      <textarea data-fmnote="${esc(s.id)}" rows="1" placeholder="Something wrong here?" aria-label="Shot ${esc(s.id)}: what's wrong"></textarea>`}</div>`;
+}
+function filmHtml(id, d) {
+  const f = d.film;
+  if (!f) return `<h3>No music video? Make one</h3><div class="hint">A comic film of its own, drawn on your graphics card like the comics of the singer's country. An AI agent writes the story and checks every picture; you say yes to the story before anything is drawn, and to the film before it's used. It takes hours, in the background.</div>
+    <textarea id="fmidea" placeholder="What should it be about? For example: the story of the song, set in a small town at night" aria-label="What the film should be about"></textarea>
+    <div class="row" style="margin-top:8px"><button class="primary" id="fmnew">Make a film</button>${fmGpu(d, "auto")}</div>`;
+  const w = f.waits, p = f.progress, done = p.shots ? Math.round(50 * (p.pictures + p.takes) / p.shots) : 0, st = f.story, open = f.notes.filter(n => !n.done);
+  const ask = f.state === "story?" || f.state === "film?", failed = f.tasks.filter(t => t.state === "failed");
+  const cmp = Object.entries(f.audits.compare || {});
+  return `<div class="fmhead"><h3>Its own film</h3><span class="tag ${w.for === "you" ? "warn" : f.state === "approved" ? "good" : ""}">${f.state === "approved" ? "Finished" : fmWho[w.for] || ""}</span></div>
+    <div>${esc(w.text)}</div>
+    ${f.state === "making" ? `<div class="fmbar"><i style="width:${done}%"></i></div><div class="hint">${p.pictures} of ${p.shots} pictures and ${p.takes} of ${p.shots} moving shots passed their check${f.cut ? `, cut ${f.cut.n}×` : ""}</div>` : ""}
+    ${failed.length ? `<div class="hint" style="color:var(--bad)">${esc(failed[failed.length - 1].error)}</div>` : ""}
+    <div class="row" style="margin-top:8px">${f.state !== "approved" ? fmGpu(d, f.gpu) : ""}${f.cut ? `<button class="ghost" id="fmwatch">▶ Watch the film with the song</button>` : ""}
+      ${f.tasks.some(t => t.state !== "failed") ? `<button class="ghost" id="fmcancel">Take back what's queued</button>` : ""}<button class="ghost danger" id="fmdel" style="margin-left:auto">Remove…</button></div>
+    ${f.idea && !st ? `<div class="hint" style="margin-top:8px">Your wish: ${esc(f.idea)}</div>` : ""}
+    ${st ? `<div class="fmsec"><h4>Your review</h4>
+      ${ask || f.state === "approved" ? "" : `<div class="hint">You can say something at any time; it's put right before you're asked again.</div>`}
+      ${f.state === "story?" ? `<p>${esc(st.told)}</p><div class="hint">${[...st.people, ...st.props, ...st.places].map(t => `<b>${esc(t.name)}</b>: ${esc(t.looks)}`).join("<br>")}</div>` : ""}
+      ${f.state === "film?" && f.unchecked ? `<div class="hint"><b>Not checked by anybody:</b> ${esc(f.unchecked)}</div>` : ""}
+      <details ${ask || FM.open.you ? "open" : ""} data-fmopen="you"><summary>${f.shots.length} shots</summary><div class="fmshots">${f.shots.map(s => fmShot(id, f, s, "you")).join("")}</div></details>
+      <textarea id="fmall" placeholder="${f.state === "story?" ? "Something about the whole story?" : "Something about the whole film?"}" aria-label="About the whole"></textarea>
+      <div class="hint">What you turn down in a film is remembered as a rule for the next ones.</div>
+      <div class="row" style="margin-top:8px">${ask ? `<button class="primary" id="fmyes">${f.state === "story?" ? "Yes, draw it" : "Yes, use this film"}</button><button class="ghost" id="fmno">Send it back with my notes</button>` : `<button class="ghost" id="fmno">${f.state === "approved" ? "Send it back with my notes" : "Tell the AI"}</button>`}</div></div>` : ""}
+    ${st && f.state !== "story?" ? `<div class="fmsec"><h4>AI review</h4><div class="hint">What it saw in each picture and movement, and what somebody who made nothing of the film saw in the finished cut.</div>
+      ${open.length ? `<ul class="fmsees">${open.map(n => `<li><span class="tag warn">open</span> ${n.shot ? `Shot ${esc(n.shot)}: ` : ""}${esc(n.text)} <span class="hint">(${esc(n.by)})</span></li>`).join("")}</ul>` : ""}
+      <details ${FM.open.ai ? "open" : ""} data-fmopen="ai"><summary>Shot by shot</summary><div class="fmshots">${f.shots.map(s => fmShot(id, f, s, "ai")).join("")}</div>
+      ${cmp.length ? `<b>The same each time?</b><ul class="fmsees">${cmp.map(([k, a]) => `<li>${esc(k.split(":")[1])}: ${esc(a.what)}${a.odd ? ` <span class="tag warn">odd</span> ${esc(a.odd)}` : ""}</li>`).join("")}</ul>` : ""}</details>
+      ${f.notes.some(n => n.done) ? `<details data-fmopen="done" ${FM.open.done ? "open" : ""}><summary>${f.notes.filter(n => n.done).length} notes dealt with</summary><ul class="fmsees">${f.notes.filter(n => n.done).map(n => `<li>${n.shot ? `Shot ${esc(n.shot)}: ` : ""}${esc(n.text)} → ${esc(n.done)}</li>`).join("")}</ul></details>` : ""}</div>` : ""}`;
+}
+async function loadFilm(id, d) {
+  clearTimeout(FM.timer);
+  const box = $("#film"); if (!box || currentJob !== id) return;
+  const again = ms => { FM.timer = setTimeout(() => loadFilm(id), ms); };
+  if (!d && !box.hidden && fmTyped(box)) return again(8000);      // (never under somebody's hands)
+  try { d = d || await api(`/api/jobs/${id}/film`); } catch (e) { return; }
+  if (currentJob !== id || !$("#film")) return;
+  box.hidden = !d.on && !d.film; if (box.hidden) return;
+  const html = filmHtml(id, d);
+  if (FM.html !== html || !box.innerHTML) { FM.html = html; box.innerHTML = html; }
+  else return again(8000);
+  const go = async (path, body, said, method = "POST") => {
+    box.querySelectorAll("button").forEach(b => b.disabled = true);
+    try { await api(`/api/jobs/${id}/film${path}`, {method, body: body && JSON.stringify(body)}); if (said) toast(said); FM.html = null; loadFilm(id, await api(`/api/jobs/${id}/film`)); return true; }
+    catch (e) { toast(e.message, 9000); box.querySelectorAll("button").forEach(b => b.disabled = false); return false; }
+  };
+  const notes = () => [...box.querySelectorAll("[data-fmnote]")].map(t => ({shot: t.dataset.fmnote, text: t.value.trim()})).concat($("#fmall") ? [{shot: null, text: $("#fmall").value.trim()}] : []).filter(n => n.text);
+  const on = (i, fn) => { if ($("#" + i)) $("#" + i).onclick = fn; };
+  box.querySelectorAll("[data-fmopen]").forEach(x => x.ontoggle = () => { FM.open[x.dataset.fmopen] = x.open; });
+  on("fmnew", async () => { const gpu = ($("#fmgpu") || {}).value, idea = $("#fmidea").value.trim() || "the story of the song"; if (await go("/new", {idea}, "Begun: the agent writes the story, then you're asked") && gpu && gpu !== "auto") go("/gpu", {gpu}); });
+  on("fmyes", async () => { const film = d.film.state === "film?"; if (await go("/answer", {yes: true, notes: notes()}, film ? "It's being made into a version of the song" : "It's being drawn")) if (film) renderVideos(id); });
+  on("fmno", async () => { const n = notes(); if (!n.length) return toast("Say what's wrong first: under a shot, or about the whole");
+    if (d.film.state === "making") { for (const x of n) if (!await go("/say", x)) return; toast("The AI puts it right"); } else go("/answer", {yes: false, notes: n}, "Sent back"); });
+  on("fmcancel", () => go("/cancel", {}, "Taken back"));
+  on("fmdel", () => { if (confirm("Remove this film and everything drawn for it? A version made from it stays.")) go("", null, "Removed", "DELETE"); });
+  on("fmwatch", () => { const f = d.film; watchVideo(id, `/api/jobs/${id}/film/file/cut?v=${f.cut.sha}`, "film"); $("#pv").scrollIntoView({behavior: "smooth", block: "center"}); $("#pv").play().catch(() => {}); });
+  if ($("#fmgpu") && d.film) $("#fmgpu").onchange = e => go("/gpu", {gpu: e.target.value}, "Card set");
+  if (d.film && d.film.state !== "approved") again(8000);
+}
 async function openJob(id) {
   if (currentJob !== id) { closePlayer(); ed = null; }
   currentJob = id;
@@ -1103,6 +1203,7 @@ async function openJob(id) {
       ${j.ai_romaji.map(g => `<div class="aisug"><span class="hint">${esc(g.japanese)}${g.how && g.how.includes("heard") ? " · confirmed by the singing" : ""}</span><br><s>${esc(g.old)}</s> → <b>${esc(g.new)}</b></div>`).join("")}</details>` : ""}
     <div class="ctl eflags" id="eflags" style="display:none;margin-bottom:12px"></div>
     <div class="ctl editor" id="editor"><span class="spinner"></span></div>
+    <div class="ctl" id="film" style="margin-top:12px" hidden></div>
     <div class="ctl vids" id="vids"><span class="spinner"></span></div>
     <div class="ctl pub" id="pub"><span class="spinner"></span></div>`;
   const v = $("#pv");
@@ -1192,6 +1293,7 @@ async function openJob(id) {
   if ($("#chpicks")) $("#chpicks").onclick = () => changePicks(j);
   wireAlbum(id);
   loadPrint(id);
+  FM.open = {}; loadFilm(id);
   $("#rnbtn").onclick = async () => {
     try {
       const r = await api(`/api/jobs/${id}/rename`, {method: "POST", body: JSON.stringify({artist: $("#rn-artist").value, title: $("#rn-title").value, title_orig: $("#rn-orig").value})});
@@ -2724,9 +2826,16 @@ async function renderFlags(id, j) {
 const RV = {state: "open", data: null, play: null, raf: 0};
 async function loadReviews() {
   if (!RV.data) $("#rvlist").innerHTML = `<p class="hint"><span class="spinner"></span></p>`;
-  try { RV.data = await api(`/api/reviews?state=${RV.state}`); $("#revbadge").textContent = RV.data.open || ""; renderReviews(); }
+  try { RV.data = await api(`/api/reviews?state=${RV.state}`); $("#revbadge").textContent = (RV.data.open || 0) + (STATUS.films_waiting || 0) || ""; renderReviews(); }
   catch (e) { $("#rvlist").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
-  loadWeak();
+  loadWeak(); loadFilms();
+}
+// films that wait for a yes or no, and those being made
+async function loadFilms() {
+  const box = $("#rvfilms"); let d; try { d = await api("/api/films"); } catch (e) { return; }
+  const list = d.films.filter(f => f.state !== "approved").sort((a, b) => (b.waits.for === "you") - (a.waits.for === "you"));
+  box.hidden = !list.length;
+  box.innerHTML = `<b>Films for songs without a video</b><div class="reqs" style="margin-top:8px">${list.map(f => `<div class="req"><a class="lnk" href="#jobs/${esc(f.id)}">${esc(f.artist)} – ${esc(f.title)}</a> ${f.waits.for === "you" ? '<span class="tag warn">your turn</span>' : ""}<div class="note">${esc(f.waits.text)}</div></div>`).join("")}</div>`;
 }
 // pictures to look at: those that came out badly, or without a face, twelve at a time (prints.py)
 async function loadWeak() {

@@ -1,5 +1,7 @@
 # KaraPOW! Studio with Docker:  cp docker-compose.example.yml docker-compose.yml && cp .env.example .env
 # (edit both), then  docker compose up -d --build   and open http://127.0.0.1:5570
+# The optional parts are profiles:  docker compose --profile lyrics-ai --profile films up -d --build
+# Is everything there?  docker compose exec karaoke-studio python -I deploy/check-setup.py
 services:
   karaoke-studio:
     build: .
@@ -22,3 +24,32 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+
+  # optional: a local AI that finds wrong words in the lyrics. In .env: OLLAMA_URL=http://ollama:11434
+  # then once:  docker compose exec ollama ollama pull gemma4:26b
+  ollama:
+    profiles: [lyrics-ai]
+    image: ollama/ollama
+    restart: unless-stopped
+    volumes:
+      - ./data/ollama:/root/.ollama
+    deploy: &gpu
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # optional: draws films for songs without a video. In .env: COMFYUI_URL=http://comfyui:8188
+  # its models first (63 GB):  mkdir -p data/comfyui/models && python3 deploy/get-film-models.py data/comfyui/models
+  # It has no login and isn't published: only the Studio reaches it. This image needs NVIDIA driver 580 or newer.
+  comfyui:
+    profiles: [films]
+    image: yanwk/comfyui-boot:cu130-slim-v2
+    restart: unless-stopped
+    volumes:
+      - ./data/comfyui/models:/root/ComfyUI/models
+      - ./data/comfyui/input:/root/ComfyUI/input
+      - ./data/comfyui/output:/root/ComfyUI/output
+    deploy: *gpu

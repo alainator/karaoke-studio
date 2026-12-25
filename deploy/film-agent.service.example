@@ -1,0 +1,15 @@
+# Lets an AI agent make the films people ask for (README: "A video of its own"). For a user of its own or yours:
+#   cp deploy/film-agent.service.example ~/.config/systemd/user/film-agent.service    (and correct the path)
+#   systemctl --user enable --now film-agent        journalctl --user -u film-agent -f
+[Unit]
+Description=KaraPOW! Studio: the agent that makes films
+
+[Service]
+ExecStart=/path/to/karapow-studio/tools/film-agent
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+#Environment=FILM_AGENT_MINUTES=90
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=default.target

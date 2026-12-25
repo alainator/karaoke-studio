@@ -21,7 +21,7 @@ for k, v in {
     "STUDIO_ORIGINS": "", "NODE_BIN": "", "KARAOKE_DATA": f"{ROOT}/data", "STUDIO_PUBLIC_URL": "", "STUDIO_NAME": "Test Studio",
     "ENCORE_TOKEN": "preset-token-" + "p" * 30, "ENCORE_ONLY_NETS": "", "ENCORE_STUDIO_ADDRESS": "http://studio.test:5570",
     "KARAOKE_LYRICS_FONT": "classic", "AGENT_KEYS_REQUIRED": "0", "STUDIO_PERSON_HEADER": "X-authentik-username", "ALBUM_LOOKUP": "0",
-    "KARAOKE_DEVICE": "",
+    "KARAOKE_DEVICE": "", "COMFYUI_URL": "", "COMFYUI_SHARED": "1", "FILM_QUIET_MIN": "20", "FILM_OTHERS_MIB": "6000",
     # sharing the GPU (gpuwatch.py): off unless a test turns it on, so a real card's load can't hold the tests' songs
     "GPU_BUSY_PCT": "0", "GPU_PREEMPT_MIB": "0", "GPU_RESUME_S": "0",
 }.items():

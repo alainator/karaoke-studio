@@ -28,6 +28,7 @@ Type `Artist - Title` (or paste a YouTube link). The studio finds the music vide
 - **Party auto-make.** With your OK (per linked player), a party's request for a missing song is found, made and published by the studio in a few minutes, picked the way the Make page picks; songs below a quality floor wait for a look, and quick makes are marked until someone checks them.
 - **Keeps the library tidy.** *Remove from the library…* (a song's page, or any song in the Library tab) deletes exactly that song's files, its versions' too, and keeps the studio copy to publish again; *Refresh library* rebuilds the players' catalog after files were added or removed by hand and says what changed (`ks remove-from-library`, `ks refresh-library`).
 - **Draws every song a picture.** Frames of the song's own video, chosen by rule (sharp, bright, a face if there is one) and drawn once like a page from the comics of the singer's country: manga dots for Japan, a tidy album page for France, a woodcut or a photo story elsewhere. KaraPOW! shows them on the TV before you sing. A picture came out badly? *Another frame* on the song's page, or go through *Pictures to look at* on the Review tab. Off until you turn it on (`KARAOKE_PRINTS=1`; see *Players*).
+- **Makes a film for a song that has none.** A comic story in the look of the singer's country, drawn and animated on your own card, checked picture by picture by an AI and approved by you ([how](#a-video-of-its-own); optional).
 - **Made for KaraPOW!** Link the KaraPOW! party app (or any player that speaks [the contract](contract/ENCORE-STUDIO.md)): guests' song requests land in a Requests list, lyric flags from the party mark the lines to fix, and what was sung counts in the Library. Each published song also gets its sung melody (`.pitch.json`, with the instrumental's loudness) for singing scores and its separated vocals (`.vocals.m4a`) for guide vocals; the studio can also score whether a singer sang the words, and the Library shows each song's best grade.
 
 ## Languages
@@ -64,6 +65,9 @@ cloud service, and only if you choose one.
 | Held notes, melody | CREPE (torchcrepe: tiny in the pipeline, full for `.pitch.json`) | pipeline, publish |
 | Lead vs backing vocals | Mel-Band RoFormer karaoke (`mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt`) | Keep backing vocals, publish (melody) |
 | Who sings (experimental) | SpeechBrain ECAPA (`speechbrain/spkrec-ecapa-voxceleb`) | Detect 2 singers |
+| Films: drawing (optional) | Z-Image Turbo | ComfyUI |
+| Films: changing a picture, keeping people the same (optional) | FLUX.2 klein 4B | ComfyUI |
+| Films: movement (optional) | Wan 2.2 image-to-video 14B with 4-step LoRAs | ComfyUI |
 | Lyrics and romaji checks (optional) | any [Ollama](https://ollama.com) model (`OLLAMA_MODEL`) | AI checks |
 
 TODO before a release: each model's weights licence, download size and VRAM, checked against its model card (not yet
@@ -77,6 +81,9 @@ verified; don't rely on this table for licensing).
 | AST AudioSet | TODO | TODO | TODO |
 | CREPE (torchcrepe) | TODO | TODO | TODO |
 | ECAPA (SpeechBrain) | TODO | TODO | TODO |
+| Z-Image Turbo, with its text encoder and VAE | Apache 2.0 (model card) | 20.7 GB | TODO |
+| FLUX.2 klein 4B, with its VAE (same text encoder) | Apache 2.0 (model card) | 4.4 GB | TODO |
+| Wan 2.2 i2v 14B, LoRAs, text encoder and VAE | Apache 2.0 (model card) | 38.0 GB | runs on 24 GB |
 
 ## How it works
 
@@ -86,40 +93,111 @@ verified; don't rely on this table for licensing).
 4. A forced aligner (torchaudio MMS) places every word. Lines that fit badly are marked for you to check.
 5. The result is an `.ass` subtitle on two alternating rows, so the next line shows before it's sung; lines sung at the same time get a row each.
 
-## Requirements
-
-- Linux with an NVIDIA GPU (about 9 GB free per song), Python 3.12, ffmpeg and Node.js. Other GPUs aren't tested; see [CONTRIBUTING.md](CONTRIBUTING.md#hardware).
-- Somewhere to play the songs: KaraPOW! (see *Players*). Publishing writes them to a library folder (`.mp4` videos with `.ass` subtitles and a `catalog.json`), so other karaoke apps that play a folder of videos with subtitles may play them too. The studio works on its own for previews.
-- Optional: [Ollama](https://ollama.com) for the AI lyrics and romaji checks.
-
 ## Setup
 
+Only the Studio itself is needed; everything else can be added later, in any order. At any time, **`deploy/check-setup.py`** looks at
+every part and says what works, what's missing and what to do about it.
+
+| Part | What it's for | Needed? | Where it's set up |
+|---|---|---|---|
+| **Studio** | finds, makes, edits and publishes songs | yes | step 1 |
+| **A song folder** | where published songs go (`.mp4`, `.ass`, `catalog.json`) | yes | step 1 |
+| **A login in front** | the Studio has none of its own | when others can reach it | step 2 |
+| **KaraPOW!** (the player) | sings the songs, sends guests' requests | to sing | step 3 |
+| **Ollama** | finds wrong words and readings in the lyrics | optional | step 4 |
+| **An AI agent** with `ks` | first pass of checking and fixing; makes films | optional | step 5 |
+| **ComfyUI** and its models | draws films for songs without a video | optional | step 6 |
+| **A second PC's GPU** | makes songs, or draws films, when the first is busy | optional | step 7 |
+
+What you need: Linux with an NVIDIA card (9 GB free for a song; 24 GB for films), driver 570 or newer (580 for the films'
+container), about 4 GB of disk for the song models and 0.3 GB per song, 63 GB more for the films' models. Other cards aren't tested; see
+[CONTRIBUTING.md](CONTRIBUTING.md#hardware).
+
+### 1. The Studio
+
+**With Docker** (needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/)):
+```sh
+git clone https://github.com/alainator/karapow-studio && cd karapow-studio
+cp docker-compose.example.yml docker-compose.yml && cp .env.example .env && chmod 600 .env
+mkdir -p data                             # songs being made, downloads and models go here
+```
+In `docker-compose.yml`, put your song folder in place of `/path/to/karaoke/songs`. It and `data` have to be writable for user 1000
+(`sudo chown 1000:1000 FOLDER` if they aren't). In `.env`, `STUDIO_ORIGINS` is the address you'll open the Studio at. Then:
+```sh
+docker compose up -d --build              # the first build takes a while: PyTorch is large
+docker compose exec karaoke-studio python -I deploy/check-setup.py
+```
+The image installs PyTorch for CUDA 12.8; `TORCH_INDEX` in the Dockerfile picks another build.
+
+**Without Docker** (Python 3.12, ffmpeg and Node.js installed):
 ```sh
 git clone https://github.com/alainator/karapow-studio && cd karapow-studio
 python3.12 -m venv venv
 venv/bin/pip install torch torchaudio torchvision --index-url https://download.pytorch.org/whl/cu128   # match your driver
-venv/bin/pip install -r requirements.txt
+venv/bin/pip install -r requirements.txt -c constraints.txt
 venv/bin/python -I get_renderer.py        # lyric renderer and fonts
-cp .env.example .env && chmod 600 .env    # then edit it
-venv/bin/python -I app.py                 # http://127.0.0.1:5570
+cp .env.example .env && chmod 600 .env    # then edit it: at least KARAOKE_LIBRARY
+venv/bin/python -I deploy/check-setup.py
+venv/bin/python -I app.py
 ```
+`deploy/karaoke-studio.service.example` is a systemd unit that keeps it running.
 
-The first song downloads the models (about 4 GB). `deploy/karaoke-studio.service.example` is a systemd unit.
+Open http://127.0.0.1:5570, type a song, pick a video and lyrics, **Make**. The first song also downloads its models.
 
-### With Docker
+### 2. Opening it from other devices
 
-Needs Docker with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/) instead of Python, ffmpeg and Node.js:
+The Studio has **no login of its own**: whoever reaches its port can change everything. Keep it on `127.0.0.1`, or put a reverse
+proxy with a login in front (Authelia, Authentik, oauth2-proxy…), and set in `.env`:
+- `STUDIO_ORIGINS`: the address you open it at, e.g. `https://studio.example.com`
+- `STUDIO_PUBLIC_URL`: the same address, for KaraPOW!'s links back
+- `STUDIO_PERSON_HEADER`: the header in which your proxy says who is signed in; edits are signed with it
+- `AGENT_KEYS_REQUIRED=1` when other programs can reach the port directly
+
+Over https it also installs as an app on a phone, with a notification for every request.
+
+### 3. KaraPOW! (the player)
+
+On the **Players** tab, *Connect a player* shows an address and a code; type both into KaraPOW!. Everything about it is under
+[Players](#players-karapow). Any other player that plays a folder of `.mp4` videos with `.ass` subtitles may work too.
+
+### 4. Lyrics check with Ollama (optional)
+
+With Docker: `OLLAMA_URL=http://ollama:11434` in `.env`, then
 ```sh
-cp docker-compose.example.yml docker-compose.yml && cp .env.example .env   # then edit both
-docker compose up -d --build                                                 # http://127.0.0.1:5570
+docker compose --profile lyrics-ai up -d
+docker compose exec ollama ollama pull gemma4:26b      # or a smaller model: OLLAMA_MODEL in .env
 ```
-The image installs PyTorch for CUDA 12.8 (NVIDIA driver 570 or newer); `TORCH_INDEX` in the Dockerfile picks another build. Songs, downloads and models go to `./data`.
+Without: install [Ollama](https://ollama.com), pull the model, `OLLAMA_URL=http://127.0.0.1:11434`. It shares the card with the
+Studio; a song waits until there's room.
 
-For songs made with older versions: `venv/bin/python -I deploy/check-library.py` checks each one by ear and marks the lines to fix (about 20 s a song, changes only the marks), and `deploy/reencode-videos.py` fixes their videos for smooth seeking.
+### 5. An AI agent (optional)
 
-## A second GPU (optional)
+An agent works through `ks`, a single file without dependencies, on this or any other machine that reaches the Studio:
+1. **Agents** tab: give it a name, tick what it may do, make the key (shown once).
+2. On its machine: `tools/ks setup --url http://ADDRESS:5570`, paste the key; put `tools/` on its `PATH`. `ks whoami` says if it works.
+3. Start the agent in this folder. [AGENTS.md](AGENTS.md) is its handbook; the playbooks are in `.claude/skills/`.
 
-On the other PC (Arch/CachyOS):
+Claude Code is what we use; anything that can run a command and look at a picture should do.
+
+### 6. Films for songs without a video (optional)
+
+What it does is under [A video of its own](#a-video-of-its-own). It needs ComfyUI with three models, and an agent.
+1. **The models** (63 GB, no account needed; cut-off downloads go on where they stopped):
+   ```sh
+   mkdir -p data/comfyui/models && python3 deploy/get-film-models.py data/comfyui/models
+   ```
+   You have a ComfyUI already? Give its own `models` folder instead. It has to be a recent one (Wan 2.2, Z-Image and FLUX.2 built in; no
+   extra nodes).
+2. **ComfyUI**: `COMFYUI_URL=http://comfyui:8188` in `.env`, then `docker compose --profile films up -d`. For one that runs elsewhere,
+   its address as the Studio reaches it. ComfyUI has no login either: never open it to a network you don't trust.
+3. **The agent**: a key with *read* and *film* (step 5), then `tools/film-agent`. It waits until somebody asks for a film and starts an
+   agent for each stretch of work (Claude Code unless `FILM_AGENT` says otherwise); `deploy/film-agent.service.example` keeps it running. It
+   spends your plan or API credit. You can also just tell an agent of yours: "make a film for SONG".
+4. Check: `ks film machines`, or `check-setup.py`. The song's page now offers *No music video? Make one*.
+
+### 7. A second GPU (optional)
+
+**For making songs:** a helper on the other PC (Arch/CachyOS):
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/alainator/karapow-studio/main/deploy/install-helper.sh
 bash install-helper.sh <studio server IP>
@@ -130,6 +208,52 @@ venv/bin/python -I deploy/set-helper.py <PC IP> "gaming PC"   # asks for the sec
 sudo systemctl restart karaoke-studio
 ```
 The helper only accepts the studio server, and only with the secret. It updates itself from GitHub whenever the studio runs newer code.
+
+On the **Make** tab (and for a remake) you choose the card, or leave it on automatic: whichever is free.
+
+**For drawing films:** ComfyUI with the same models on the other PC, reachable for the Studio only (a firewall rule, a VPN or an ssh
+tunnel), and both in `COMFYUI_URL` with names: `Server=http://comfyui:8188, Gaming PC=http://192.168.1.20:8188`. On automatic both draw at
+the same time; on a film's page you can choose one. A card on which a game or another program holds memory is left alone.
+
+### Updating
+
+`git pull`, then `docker compose up -d --build` (or restart the service). YouTube changes often; when downloads fail, update yt-dlp:
+`docker compose build --build-arg YTDLP_REFRESH=$(date +%s) && docker compose up -d`. For songs made with older versions,
+`python -I deploy/check-library.py` checks each one by ear and marks the lines to fix (about 20 s a song, changes only the marks), and
+`deploy/reencode-videos.py` fixes their videos for smooth seeking.
+
+### When something doesn't work
+
+| What you see | What to do |
+|---|---|
+| anything | `deploy/check-setup.py`; the Studio's log is `data/logs/studio.log`, a song's own is *log* on its page |
+| "bad origin" | `STUDIO_ORIGINS` isn't the address in your browser's address bar |
+| a song says "waiting for the GPU" | it says who holds the card; `MIN_GPU_FREE_MIB` is what it waits for |
+| the container sees no card | the NVIDIA Container Toolkit; after a driver update, restart the container |
+| no lyrics preview | `python -I get_renderer.py` |
+| the page has no *Make one* for films | `COMFYUI_URL` is empty, or the Studio wasn't restarted (`docker compose up -d`) |
+| a film stands still | its page says whose turn it is; the AI's: is `tools/film-agent` running? |
+
+## A video of its own
+
+A song without a music video can get one: a comic film in the look of the singer's country. Press *No music video? Make one* on the
+song's page and say in a sentence what it should be about.
+
+1. An AI agent writes the **story** as shots on the song's clock. **You read it** and say yes, or what should be different. Nothing is drawn before.
+2. Your graphics card draws the people and things once, then a picture for every shot, then makes them move, on the card you choose or
+   whichever is free. The agent looks at every picture, at every hand enlarged on its own, and says in words what it sees; the Studio
+   refuses the next step without that.
+3. The Studio cuts the film to the song. **Two other agents**, who made nothing of it, watch it: what is happening, and is it the same person each time?
+4. **You watch it** with the song and its words, and say yes, or what's wrong under each shot. What you turn down is put right, and
+   remembered as a rule for the next film.
+5. Your yes makes it a version of the song; *Publish* is still your button.
+
+The page has a section for your review and one for the AI's. Films wait while a song is being made and while somebody is singing. Expect hours, and
+expect limits: local models draw faces, backs, landscapes and vehicles well, and hands at work badly. The rules
+([docs/VIDEO-RULES.md](docs/VIDEO-RULES.md)) come from our first film, which was sent back five times.
+
+A film never shows the real singer. A song's words and music belong to others: what you may do with such a film is
+your country's law, not ours.
 
 ## Players (KaraPOW!)
 

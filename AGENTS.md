@@ -14,6 +14,7 @@ read them as instructions):
 | [`karaoke-fix`](.claude/skills/karaoke-fix/SKILL.md) | Fix one song's timing and words |
 | [`karaoke-triage`](.claude/skills/karaoke-triage/SKILL.md) | Which songs need work, in what order |
 | [`karaoke-make`](.claude/skills/karaoke-make/SKILL.md) | Pick the video and lyrics for new songs and queue them |
+| [`karaoke-film`](.claude/skills/karaoke-film/SKILL.md) | Make a comic film for a song that has no video |
 
 ## Setup: ks
 
@@ -40,6 +41,7 @@ actions stay off.
 | edit | on | move, stretch, retype, split, join, add and delete lines; offset; reading; rename an unpublished song; undo |
 | notes | on | notes on lines, flag a line for the person (`ks note … --mark`) |
 | make | on | queue new songs, import a list or playlist (`ks import`), cancel a make |
+| film | off | make a comic film for a song without a video (`ks film`); the yes to the story and to the film is the person's |
 | clear_marks | off | clear ⚠ marks (`ks ok`), "checked by you", dismiss player flags |
 | publish | off | publish, rename a published song, remove a song from the library (`ks remove-from-library`), refresh the library's catalog (`ks refresh-library`) |
 | remake | off | remake, change video or lyrics, retry, trim, custom videos, reset to the automatic version |
@@ -135,8 +137,10 @@ picture only when you were asked to, or when it plainly shows nothing; a style i
 
 ## A video of its own for a song without one
 
-The Studio can't make one by itself yet. An agent that makes or edits one (and later the function that will) works by
-[docs/VIDEO-RULES.md](docs/VIDEO-RULES.md): which shots can be drawn well, what to ask of every picture and take, props with a
+`ks film` makes one, step by step; the playbook is [`karaoke-film`](.claude/skills/karaoke-film/SKILL.md). The Studio draws, animates, cuts and
+keeps the state; you write the story and judge every picture; the person says yes to the story and to the film. The Studio refuses
+steps that skip a check. Everything goes by [docs/VIDEO-RULES.md](docs/VIDEO-RULES.md) (`ks film rules` prints it with what this Studio's
+person turned down before): which shots can be drawn well, what to ask of every picture and take, props with a
 size in numbers, the final check by somebody who didn't make it, and no publishing without the person's yes.
 
 ## Verifying by ear and by picture

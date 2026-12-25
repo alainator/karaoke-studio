@@ -79,6 +79,8 @@ What an agent may do is set by its key (made on the Studio's Agents tab); withou
                                           versions' too; players drop it); the studio copy stays unless --delete-job.
                                           Lists the files and asks first unless --yes. BASE: a library song with no
                                           studio copy, by its file name without .mp4
+  ks film ...                             a comic video of its own for a song without one: ks film help, and the playbook
+                                          .claude/skills/karaoke-film/SKILL.md
   ks refresh-library                      rebuild the players' catalog from the library folder (files added or removed
                                           by hand) and say what changed
   publish, remove-from-library, refresh-library, reviewed, reset, remake, undo-remake, retry, delete, change, trim,
@@ -1592,6 +1594,170 @@ def cmd_simple(path, body=None, label=""):
     return run
 
 
+FILM_HELP = """ks film: a comic video of its own for a song that has none (the playbook: .claude/skills/karaoke-film/SKILL.md)
+
+  ks film list                            every film, and what it waits for
+  ks film next [--wait]                   the next film that needs an agent, and its next steps (--wait: until there is one)
+  ks film rules                           the rules, with what the person turned down in earlier films. Read them first
+  ks film machines                        the graphics cards that draw: do they answer, which models are missing
+  ks film new SONG "idea"                 begin (only when the person asked for it)
+  ks film show SONG [--shot N] [--json]   the state, the notes, the next steps
+  ks film story SONG FILE.json            the story as shots, for the person to read (the format: the playbook)
+  ks film draw SONG OF "in words" [--n 4] [--seed S] [--refs p1,p2] [--base p3]    OF: a shot, person:mae, prop:box, place:shop;
+                                          --base: change that picture by instruction
+  ks film move SONG N "what moves, what must not" [--n 2] [--seed S]
+  ks film wait SONG                       until nothing is being drawn, moved or cut
+  ks film look SONG ITEM [--zoom X,Y,W,H] [--end]    a picture or take as a PNG (a take: every 5th drawing; --end: its last second)
+  ks film check SONG ITEM FILE.json|-     your check of it, in words (ks film show SONG --shot N prints what is asked)
+  ks film bad SONG ITEM "what's wrong"    turn it down
+  ks film pick SONG ITEM                  use another one that passed
+  ks film fix SONG ITEM --ops JSON        a repaired copy of a take | --from p7 --box X,Y,W,H [--box ...]: spots of another picture
+  ks film shot SONG N [--line T] [--seen T] [--who a,b] [--props a,b] [--at S] [--cut JSON]    change a shot, or its place in the cut
+  ks film cut SONG                        the film on the song's clock
+  ks film watch SONG T [T ...]            moments of the cut, with the words of the song over it
+  ks film audit SONG watch|compare [FILE.json|-] --as NAME    the final check, by somebody who made nothing of it: without a file
+                                          the questions, with one the answers {"1": {"what": "...", "odd": ""}, ...}
+  ks film done SONG NOTE "what was done"  a note is dealt with
+  ks film submit SONG --unchecked "..."   ask the person; say honestly what nobody checked
+  ks film cancel SONG                     take back what's queued
+  ks film gpu SONG auto|NAME              which card draws it
+The person says yes or no on the song's page. Publishing is theirs too."""
+
+
+def _film_json(path):
+    try:
+        return json.loads(sys.stdin.read() if path == "-" else open(os.path.expanduser(path), encoding="utf-8").read())
+    except (OSError, ValueError) as e:
+        die(f"{path}: {e}")
+
+
+def film_print(f, shot=None):
+    s = f["song"]
+    print(f"{s['artist']} - {s['title']} ({fmt(s['length'])})  state: {f['state']}, waits for {f['waits']['for'] or 'nobody'}: {f['waits']['text']}  card: {f.get('gpu')}")
+    if f.get("idea") and not f["shots"]:
+        print("wish:", f["idea"])
+    for x in f["shots"]:
+        if shot and str(x["id"]) != shot:
+            continue
+        print(f"{x['id']:>4} {fmt(x['at'])}  {x['picture'] or '-':>5} {x['take'] or '-':>5}  {x['line']}" + (f"  [page {x['page']}]" if x.get("page") else "") + ("  [risky]" if x["risky"] else "") + (f"  [again {x['again']}]" if x.get("again") else ""))
+        if shot:
+            print(f"      seen: {x['seen']}; {x['time']}; feel: {x['feel']}; who: {', '.join(x['who']) or '-'}; props: {', '.join(x['props']) or '-'}; place: {x['place'] or '-'}; cut: {json.dumps(x['cut'])}")
+            for i, p in {**f["pictures"], **f["takes"]}.items():
+                if p["shot"] == shot:
+                    c = p.get("check")
+                    print(f"      {i}: " + ("not there yet" if not p["file"] else "to be checked" if not c else "good" if c["ok"] else "bad: " + c["wrong"]) + (f" ({p['drawings']} drawings)" if p.get("drawings") else ""))
+            sizes = {t["id"]: t["size"] for t in f["story"]["props"] if t["id"] in x["props"] and t.get("size")}
+            print("      a picture's check: what (in words), arms [{whose, fingers (in words), zoom [x,y,w,h] as looked at, ok}] or no_hands, story, real, through, joins, same, background (true = fine)"
+                  + (f", sizes in heads {json.dumps(sizes)}" if sizes else "") + ", wrong\n      a take's check: what, arms or no_hands, story, faces, props, background, end (true = fine), wrong")
+    for t in f["tasks"]:
+        print(f"  {t['state']}: {t['kind']} {t['of']}" + (f" ({t['text']})" if t.get("text") else "") + (f": {t['error']}" if t.get("error") else ""))
+    if f["todo"]:
+        print("next:" + "".join(f"\n  - {t}" for t in f["todo"][:12]) + (f"\n  ... and {len(f['todo']) - 12} more" if len(f["todo"]) > 12 else ""))
+
+
+def cmd_film(a):
+    w = list(a.words)
+    what = w.pop(0) if w else "help"
+    need = lambda n, usage: len(w) >= n or die("ks film " + usage)
+    if what == "help":
+        return print(FILM_HELP)
+    if what == "rules":
+        return print(call("/api/films/rules"))
+    if what == "machines":
+        for m in call("/api/films/machines")["machines"] or die("this Studio has nothing to draw with (COMFYUI_URL)"):
+            print(f"{m['name']}: " + (m.get("error") or ("ready" if m["ok"] else "missing models: " + ", ".join(sorted({x for v in m["missing"].values() for x in v})))) + (f"; waits: {m['waiting']}" if m.get("waiting") else ""))
+        return
+    if what in ("list", "next"):
+        while True:
+            d = call("/api/films")
+            if what == "list":
+                for f in d["films"]:
+                    print(f"{f['id']}  {f['artist']} - {f['title']}: {f['state']}, waits for {f['waits']['for'] or 'nobody'}: {f['waits']['text']}")
+                return
+            f = next((f for f in d["films"] if f["waits"]["for"] == "agent"), None)
+            if f:
+                return print(json.dumps(f, ensure_ascii=False) if a.json else f"{f['id']}  {f['artist']} - {f['title']}\n" + "\n".join("  - " + t for t in f["todo"][:12]))
+            if not a.wait:
+                return print("no film needs an agent now")
+            time.sleep(20)
+    need(1, f"{what} SONG ... (ks film help)")
+    job = resolve(w.pop(0))
+    base = f"/api/jobs/{job['id']}/film"
+
+    def do(action, _raw=False, **b):
+        return call(f"{base}/{action}", {k: v for k, v in dict(b, **{"as": a.name}).items() if v is not None}, timeout=900, raw=_raw)
+    box = lambda t: [float(v) for v in t.split(",")]
+    split = lambda t: None if t is None else [v for v in t.split(",") if v]
+    if what == "show":
+        f = call(base)["film"] or die("this song has no film (ks film new)")
+        return print(json.dumps(f, ensure_ascii=False, indent=1)) if a.json else film_print(f, a.shot)
+    if what == "new":
+        need(1, 'new SONG "idea"')
+        do("new", idea=" ".join(w)); print("begun. Next: the story (ks film rules, then ks film story)")
+    elif what == "story":
+        need(1, "story SONG FILE.json")
+        do("story", story=_film_json(w[0])); print("the person is asked about the story now")
+    elif what == "draw":
+        need(2, 'draw SONG OF "in words"')
+        t = do("draw", of=w[0], prompt=w[1], n=a.n or 4, seed=a.seed, refs=split(a.refs), base=a.base)
+        print("being drawn: " + ", ".join(t["made"]) + (f" (too many references, left out: {', '.join(t['left_out'])})" if t.get("left_out") else ""))
+    elif what == "move":
+        need(2, 'move SONG N "what moves, what must not"')
+        print("being made: " + ", ".join(do("move", shot=w[0], prompt=w[1], n=a.n or 2, seed=a.seed)["made"]))
+    elif what == "wait":
+        last = None
+        while True:
+            f = call(base)["film"] or die("this song has no film")
+            busy = [t for t in f["tasks"] if t["state"] in ("queued", "running")]
+            if not busy:
+                return film_print(f)
+            if f["waits"]["text"] != last:
+                last = f["waits"]["text"]
+                print("  " + last, flush=True)
+            time.sleep(5)
+    elif what in ("look", "watch"):
+        need(1, f"{what} SONG " + ("ITEM" if what == "look" else "T [T ...]"))
+        if what == "look":
+            data = do("look", True, item=w[0], which="end" if a.end else "all", box=box(a.zoom) if a.zoom else None)
+            name = f"film-{job['id'][:15]}-{w[0]}" + ("-end" if a.end else "") + ("-" + a.zoom.replace(",", "_") if a.zoom else "")
+        else:
+            data, name = do("look", True, item="cut", times=[parse_t(t) for t in w]), f"film-{job['id'][:15]}-cut-" + "_".join(w[:3]).replace(":", ".")
+        print(save_png(data, name + ".png"))
+    elif what in ("check", "bad"):
+        need(2, "check SONG ITEM FILE.json" if what == "check" else 'bad SONG ITEM "what\'s wrong"')
+        r = do("check", item=w[0], check=_film_json(w[1]) if what == "check" else {"bad": True, "wrong": " ".join(w[1:])})
+        print(f"{w[0]} " + ("passed: it's the one in use" if r["passed"] else "turned down: " + "; ".join(r["wrong"])))
+    elif what == "pick":
+        need(1, "pick SONG ITEM"); do("pick", item=w[0]); print(f"{w[0]} is the one in use")
+    elif what == "fix":
+        need(1, "fix SONG ITEM (--ops JSON | --from p7 --box X,Y,W,H)")
+        r = do("fix", item=w[0], ops=json.loads(a.ops)) if a.ops else do("fix", item=w[0], boxes=[box(b) for b in a.box or []], **{"from": a.src})
+        print(f"made {r['made']}: look at it and check it")
+    elif what == "shot":
+        need(1, "shot SONG N --line ... --seen ... | --at S | --cut JSON")
+        c = {"line": a.line, "seen": a.seen, "who": split(a.who), "props": split(a.props), "at": parse_t(a.at) if a.at else None, "cut": json.loads(a.cut) if a.cut else None}
+        do("shot", shot=w[0], change={k: v for k, v in c.items() if v is not None}); print("changed")
+    elif what == "cut":
+        do("cut"); print("being cut (ks film wait)")
+    elif what == "audit":
+        need(1, "audit SONG watch|compare [FILE.json] --as NAME")
+        if len(w) == 1:
+            return print(json.dumps(do("audit-task", role=w[0]), ensure_ascii=False, indent=1))
+        a.name or die("say who checks: --as NAME (somebody who made nothing of this film)")
+        r = do("audit", role=w[0], answers=_film_json(w[1]))
+        print("left: " + (", ".join(r["left"]) or "nothing"))
+    elif what == "done":
+        need(2, 'done SONG NOTE "what was done"'); do("note-done", note=w[0], how=" ".join(w[1:])); print("noted")
+    elif what == "submit":
+        do("submit", unchecked=a.unchecked); print("the person is asked about the film now")
+    elif what == "cancel":
+        do("cancel"); print("taken back")
+    elif what == "gpu":
+        need(1, "gpu SONG auto|NAME"); do("gpu", gpu=" ".join(w)); print("set")
+    else:
+        die(f"ks film {what}? (ks film help)")
+
+
 def main():
     ap = argparse.ArgumentParser(prog="ks", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1674,6 +1840,13 @@ def main():
     s.add_argument("--anyway", action="store_true", help="also a song nobody could sing (silent, its lines in a heap)"); s.set_defaults(f=cmd_publish)
     s = sub.add_parser("remove-from-library"); s.add_argument("song"); s.add_argument("--delete-job", action="store_true")
     s.add_argument("--yes", action="store_true", help="don't ask"); s.set_defaults(f=cmd_remove_from_library)
+    s = sub.add_parser("film"); s.add_argument("words", nargs="*"); s.add_argument("--n", type=int); s.add_argument("--seed", type=int)
+    for o in ("--refs", "--base", "--shot", "--zoom", "--ops", "--line", "--seen", "--who", "--props", "--at", "--cut", "--unchecked"):
+        s.add_argument(o)
+    s.add_argument("--box", action="append"); s.add_argument("--from", dest="src"); s.add_argument("--as", dest="name")
+    for o in ("--end", "--json", "--wait"):
+        s.add_argument(o, action="store_true")
+    s.set_defaults(f=cmd_film)
     s = sub.add_parser("refresh-library"); s.set_defaults(f=cmd_refresh_library)
     s = sub.add_parser("reviewed"); s.add_argument("song"); s.add_argument("--off", action="store_true")
     s.set_defaults(f=lambda a: (call(f"/api/jobs/{resolve(a.song)['id']}/reviewed", {"on": not a.off}), print("checked by you: " + ("off" if a.off else "on"))))
@@ -1684,7 +1857,11 @@ def main():
         s = sub.add_parser(name); s.add_argument("song"); s.set_defaults(f=cmd_simple(path, label=label))
     for name in ("move", "stretch", "copy", "add", "unskip", "text"):
         sub.choices[name].add_argument("--as-is", action="store_true", help="keep the words as they are, don't put them on the singing")
-    a = ap.parse_args()
+    a, more = ap.parse_known_args()
+    if more and a.cmd == "film" and not any(m.startswith("--") for m in more):
+        a.words += more          # (words after an option: ks film audit SONG watch --as NAME answers.json)
+    elif more:
+        ap.error("unrecognized arguments: " + " ".join(more))
     AS_IS[0] = getattr(a, "as_is", False) or a.cmd in ("word", "syllables")   # (words timed by hand stay)
     if a.cmd == "note":  # ks note SONG N [N ...] "text": the text is the last argument unless --clear
         a.text = None if a.clear else (a.n.pop() if len(a.n) > 1 else None)

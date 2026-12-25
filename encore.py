@@ -628,6 +628,11 @@ class Store:
                 best[base] = g
         return best
 
+    def last_play(self):
+        """When a song was last sung on any player (unix time), or None."""
+        r = self.q("select max(at + coalesce(seconds, 0)) from plays")
+        return r[0][0] if r and r[0][0] else None
+
     def counted_plays(self):
         """(song id, base, last time, count) of the plays that count (Encore), grouped by song and version."""
         return [tuple(r) for r in self.q("select song_id, base, max(at), count(*) from plays where counted=1 group by song_id, base")]

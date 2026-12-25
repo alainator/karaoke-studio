@@ -2,7 +2,7 @@
 
 Read [AGENTS.md](AGENTS.md): how to check and fix songs with `tools/ks`, what an agent key allows, the rules (never
 clear ⚠ marks or publish unless the key allows it and the person asked), notes, the quality bar, and how to verify by
-ear and by picture. The playbooks are the skills in `.claude/skills/` (karaoke-fix, karaoke-triage, karaoke-make).
+ear and by picture. The playbooks are the skills in `.claude/skills/` (karaoke-fix, karaoke-triage, karaoke-make, karaoke-film).
 
 Working on the Studio's code instead:
 - Tests (no GPU needed): `python -I -W ignore::ResourceWarning -m unittest discover -s tests -t .` with the Studio's
