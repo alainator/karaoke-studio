@@ -1,14 +1,27 @@
 # KaraPOW! Studio
 
-![KaraPOW! Studio: search, preview with word-by-word lyrics, and the lyrics editor, where a line is dragged to where it's sung](docs/demo.webp)
+<p align="center"><img src="static/karapow-logo.webp" width="330" alt="KaraPOW!"></p>
 
-<sub>The song in this demo is made up: no real music, video or lyrics. The wait while the song is made is cut out.</sub>
+![KaraPOW! Studio: search, preview with word-by-word lyrics on manuscript paper, and the lyrics editor, where a line is dragged to where it's sung](docs/demo.webp)
+
+<sub>The songs in these pictures are made up: no real music, video or lyrics. The wait while the song is made is cut out.</sub>
 
 Turn an official music video into a karaoke video, with the vocals removed and the lyrics lighting up word by word.
 
 KaraPOW! Studio makes the songs for **KaraPOW!**, the karaoke party app, and the two connect to each other: guests' requests at the party reach the studio, and the songs it publishes come back to the party, with what KaraPOW!'s singing score, guide vocals and duets need. The videos themselves are plain files (an `.mp4` with `.ass` lyrics), so other karaoke apps that play videos with subtitles may play them too.
 
 Type `Artist - Title` (or paste a YouTube link). The studio finds the music video on YouTube and the lyrics on [LRCLIB](https://lrclib.net), removes the vocals on your GPU, and times every word to the singing. You preview it in the browser, fix anything you want, and publish.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/songs.webp" alt="The Songs page: every song with a comic picture in the style of its singer's country and a Published stamp"></td>
+<td width="50%"><img src="docs/storyboard.webp" alt="A film's storyboard on manuscript paper: four shots, each with a field to say what's wrong"></td>
+</tr>
+<tr>
+<td><sub><b>Your songs</b>, each with its own comic picture.</sub></td>
+<td><sub><b>A film's storyboard:</b> say what's wrong under a shot, and it's drawn again.</sub></td>
+</tr>
+</table>
 
 ## What it does
 
@@ -24,6 +37,7 @@ Type `Artist - Title` (or paste a YouTube link). The studio finds the music vide
 - **One-click fixes by ear.** 🎧 Check by ear in the editor lists where each ⚠ line is really sung and moves the clear ones for you (`ks autofix` for agents).
 - **Works with an agent, or without.** An AI agent (Claude Code, a local model, anything that can run a command) can do the first pass of checking and fixing through `ks`, with only the permissions you give it; every edit is signed and undoable, and the lines it moves wait on the **Review** tab for you to hear the before and after and pick (`ks ask` when it isn't sure where a line goes, or which words are sung). Or do it all by hand.
 - **Uses a second GPU.** A PC on your network can take songs when the main GPU is busy, or you can choose which GPU makes each song.
+- **Shows every graphics card.** The free memory of each card it can use stands on top of the page: this machine's, the helper PC's and those that draw films.
 - **Shares the GPU.** A song waits until the card has room (it says who holds it: Ollama, a game…), and pauses when another program needs the card, then carries on where it was; songs made by hand and party requests go before an import's.
 - **Party auto-make.** With your OK (per linked player), a party's request for a missing song is found, made and published by the studio in a few minutes, picked the way the Make page picks; songs below a quality floor wait for a look, and quick makes are marked until someone checks them.
 - **Keeps the library tidy.** *Remove from the library…* (a song's page, or any song in the Library tab) deletes exactly that song's files, its versions' too, and keeps the studio copy to publish again; *Refresh library* rebuilds the players' catalog after files were added or removed by hand and says what changed (`ks remove-from-library`, `ks refresh-library`).
@@ -237,6 +251,10 @@ the same time; on a film's page you can choose one. A card on which a game or an
 | a film stands still | its page says whose turn it is; the AI's: was `tools/film-agent` started (step 6)? |
 
 ## A video of its own
+
+![A comic film made by the Studio for a made-up song: an old man rides the last bus home, first watched with its words, then reviewed shot by shot](docs/film.webp)
+
+<sub>Written, drawn, animated, cut and checked by the Studio and its agents on one graphics card; the song is made up.</sub>
 
 A song without a music video can get one: a comic film in the look of the singer's country. Press *No music video? Make one* on the
 song's page and say in a sentence what it should be about.
