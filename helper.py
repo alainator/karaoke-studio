@@ -72,7 +72,7 @@ def gpu_util():
 @app.get("/health")
 def health():
     name, free = gpu()
-    return {"ok": True, "gpu": name, "free_mib": free, "util": gpu_util() if state["busy"] is None else None,
+    return {"ok": True, "gpu": name, "free_mib": free, "total_mib": next((c["total"] for c in gpu_mod.cards()), None), "util": gpu_util() if state["busy"] is None else None,
             "busy": state["busy"] is not None, "version": C.code_version()}
 
 

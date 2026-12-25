@@ -5151,6 +5151,45 @@ def queue_view():
     return _QV["v"]
 
 
+_FILM_CARDS = {"at": 0.0, "v": {}}      # {address: {"name", "free", "total"} or None} of the ComfyUIs on other machines
+
+
+def _look_at_film_cards():
+    out = {}
+    for s in comfy.servers():
+        if not s["shared"]:
+            try:
+                d = (comfy.Comfy(s["url"]).json("/system_stats", timeout=3).get("devices") or [{}])[0]
+                nm = re.sub(r"^cuda:\d+ |NVIDIA |GeForce | : .*$", "", str(d.get("name") or ""))
+                out[s["url"]] = {"name": nm.strip(), "free": d["vram_free"] >> 20, "total": d["vram_total"] >> 20}
+            except (comfy.ComfyError, KeyError, TypeError, AttributeError):
+                out[s["url"]] = None
+    _FILM_CARDS["v"] = out
+
+
+def gpu_cards():
+    """Every graphics card the Studio can use, for the top of the page: [{"name", "where", "for", "free_gb", "total_gb", "online", "busy"}]:
+    this machine's (songs are made on the first), the helper PC's, and those that only draw films (asked in the background)."""
+    gb = lambda mib: None if mib is None else round(mib / 1024, 1)
+    short = lambda n: re.sub(r"NVIDIA |GeForce ", "", n or "").strip()
+    films = comfy.servers()
+    out = [{"name": short(c["name"]), "where": "this machine", "for": (["songs"] if C.USE_LOCAL_GPU and not i else []) + (["films"] if not i and any(s["shared"] for s in films) else []),
+            "free_gb": gb(c["free"]), "total_gb": gb(c["total"]), "online": True, "busy": not i and slots["local"] is not None} for i, c in enumerate(gpumod.cards())]
+    if C.GPU_HELPER_URL:
+        h = helper_seen["health"] or {}
+        out.append({"name": short(h.get("gpu")) or C.GPU_HELPER_NAME, "where": C.GPU_HELPER_NAME, "for": ["songs"], "free_gb": gb(h.get("free_mib")), "total_gb": gb(h.get("total_mib")),
+                    "online": bool(h), "busy": slots["remote"] is not None or bool(h.get("busy"))})
+    if any(not s["shared"] for s in films):
+        if time.time() - _FILM_CARDS["at"] > 20:
+            _FILM_CARDS["at"] = time.time()
+            threading.Thread(target=_look_at_film_cards, daemon=True, name="film-cards").start()
+        for s in films:
+            if not s["shared"]:
+                v = _FILM_CARDS["v"].get(s["url"]) or {}
+                out.append({"name": v.get("name") or s["name"], "where": s["name"], "for": ["films"], "free_gb": gb(v.get("free")), "total_gb": gb(v.get("total")), "online": bool(v), "busy": False})
+    return out
+
+
 @app.get("/api/status")
 def status():
     if C.GPU_HELPER_URL and time.time() - helper_seen["at"] > 20:
@@ -5161,6 +5200,7 @@ def status():
             "requests_open": STORE.q("select count(*) from requests where status='open'")[0][0], "films_waiting": films_waiting(), "reviews_open": reviews.open_count(),
             "pitch_pending": pitch_pending(),
             "queue": queue_view(),
+            "cards": gpu_cards(),
             "gpus": {"local": LOCAL_GPU, "local_busy": slots["local"] is not None,
                      "helper": C.GPU_HELPER_NAME if C.GPU_HELPER_URL else None,
                      "helper_online": bool(helper_seen["health"]) if C.GPU_HELPER_URL else None,

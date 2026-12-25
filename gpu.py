@@ -126,6 +126,11 @@ def snapshot():
     return None
 
 
+def cards():
+    """Every GPU of this machine: [{"name", "total", "free" (MiB)}], for showing them (songs are made on the first)."""
+    return [{"name": n, "total": tot, "free": max(0, tot - used)} for n, tot, used in _cards()]
+
+
 def name():
     """The first GPU's name ("NVIDIA GeForce RTX 3090"), or None."""
     c = _cards()

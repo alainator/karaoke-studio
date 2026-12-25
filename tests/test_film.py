@@ -385,6 +385,20 @@ class Film(unittest.TestCase):
         self.assertGreater(FakeComfy.freed[0], freed)
         self.assertTrue(all(p["file"] for p in self.film()["pictures"].values()))
 
+    def test_every_card_shows_its_free_memory(self):
+        here = [{"name": "NVIDIA GeForce RTX 5090", "total": 32768, "free": 20480}, {"name": "NVIDIA GeForce RTX 3060", "total": 12288, "free": 12288}]
+        with mock.patch.object(A.gpumod, "cards", lambda: here), mock.patch.object(A.C, "GPU_HELPER_URL", "http://x"), mock.patch.object(A.C, "GPU_HELPER_NAME", "den PC"), \
+                mock.patch.dict(A.helper_seen, {"at": time.time(), "health": {"gpu": "NVIDIA GeForce RTX 3090", "free_mib": 10240, "total_mib": 24576}}), \
+                mock.patch.object(A.C, "COMFYUI_URL", f"Server={self.url}, Attic={self.url}/, Cellar=http://127.0.0.1:9"):
+            A._look_at_film_cards()
+            A._FILM_CARDS["at"] = time.time()
+            c = jcall(A.app, "GET", "/api/status")[2]["cards"]
+            self.assertEqual([(x["name"], x["free_gb"], x["total_gb"], x["online"], x["for"]) for x in c],
+                             [("RTX 5090", 20.0, 32.0, True, ["songs", "films"]), ("RTX 3060", 12.0, 12.0, True, []), ("RTX 3090", 10.0, 24.0, True, ["songs"]),
+                              ("Attic", 24.0, 24.0, True, ["films"]), ("Cellar", None, None, False, ["films"])])
+            A.helper_seen["health"] = None
+            self.assertEqual([(x["name"], x["online"]) for x in A.gpu_cards()][2], ("den PC", False))
+
     def test_what_a_machine_lacks(self):
         FakeComfy.have = (comfy.WAN_VAE,)
         m = jcall(A.app, "GET", "/api/films/machines")[2]["machines"]
