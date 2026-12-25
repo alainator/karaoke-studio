@@ -406,6 +406,22 @@ class Film(unittest.TestCase):
         self.do("say", shot="2", text="make the bus blue", headers={"X-authentik-username": "sam"})
         self.assertIn("make the bus blue", self.film()["todo"][0])
 
+    def test_the_agent_is_called_only_when_it_is_needed(self):
+        there = lambda: (A.film_call_agent(), os.path.exists(A.FILM_AGENT))[1]
+        with mock.patch.dict(A._FILM, {"jobs": {self.jid}}):
+            self.assertFalse(there())
+            self.do("new", idea="a quiet film about the last bus")
+            self.assertTrue(there())
+            self.do("story", story=STORY)
+            self.assertFalse(there())                   # the person's turn: nothing runs
+            self.do("answer", yes=True)
+            self.assertTrue(there())
+            self.do("stuck", why="its program ended with 1")
+            self.assertEqual((there(), self.film()["waits"]["for"], A.films_waiting()), (False, "stuck", 1))
+            self.do("go-on")
+            self.assertTrue(there())
+            self.assertEqual(self.film()["waits"]["for"], "agent")
+
     def test_off_without_a_machine(self):
         with mock.patch.object(A.C, "COMFYUI_URL", ""):
             self.assertEqual(jcall(A.app, "GET", f"/api/jobs/{self.jid}/film")[2], {"on": False, "film": None, "cards": []})
@@ -421,6 +437,11 @@ class Film(unittest.TestCase):
         self.addCleanup(lambda: setattr(srv, "should_exit", True))
         env = dict(os.environ, STUDIO_URL=f"http://127.0.0.1:{port}", KS_OUT=os.path.join(_env.ROOT, "ks"), XDG_CONFIG_HOME=os.path.join(_env.ROOT, "conf"))
 
+        def runner(agent):
+            r = subprocess.run([sys.executable, "-I", os.path.join(_env.REPO, "tools", "film-agent")], capture_output=True, text=True, env=dict(env, FILM_AGENT=agent), timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+
         def ks(*a, inp=None, ok=True):
             r = subprocess.run([sys.executable, "-I", os.path.join(_env.REPO, "tools", "ks"), "film", *a], capture_output=True, text=True, env=env, input=inp, timeout=120)
             self.assertEqual(r.returncode == 0, ok, r.stdout + r.stderr)
@@ -430,6 +451,12 @@ class Film(unittest.TestCase):
         self.assertIn("Rules for making", ks("rules"))
         ks("new", song, "a quiet film about the last bus")
         self.assertIn(song, ks("next"))
+        self.assertIn("gives up: its program ended with 1", runner("false"))
+        self.assertIn("got stuck", ks("list"))
+        self.assertEqual(runner("false"), "")                    # (left alone, and the runner ends)
+        self.do("go-on")
+        self.assertIn("three stretches", runner("true"))
+        self.do("go-on")
         ks("story", song, "-", inp=json.dumps(STORY))
         self.assertIn("no film needs an agent", ks("next"))
         self.do("answer", yes=True)

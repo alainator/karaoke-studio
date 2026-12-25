@@ -1620,6 +1620,7 @@ FILM_HELP = """ks film: a comic video of its own for a song that has none (the p
   ks film done SONG NOTE "what was done"  a note is dealt with
   ks film submit SONG --unchecked "..."   ask the person; say honestly what nobody checked
   ks film cancel SONG                     take back what's queued
+  ks film stuck SONG "why"                you can't go on: the person is told
   ks film gpu SONG auto|NAME              which card draws it
 The person says yes or no on the song's page. Publishing is theirs too."""
 
@@ -1670,6 +1671,8 @@ def cmd_film(a):
     if what in ("list", "next"):
         while True:
             d = call("/api/films")
+            if what == "list" and a.json:
+                return print(json.dumps(d["films"], ensure_ascii=False))
             if what == "list":
                 for f in d["films"]:
                     print(f"{f['id']}  {f['artist']} - {f['title']}: {f['state']}, waits for {f['waits']['for'] or 'nobody'}: {f['waits']['text']}")
@@ -1752,6 +1755,8 @@ def cmd_film(a):
         do("submit", unchecked=a.unchecked); print("the person is asked about the film now")
     elif what == "cancel":
         do("cancel"); print("taken back")
+    elif what == "stuck":
+        need(1, 'stuck SONG "why"'); do("stuck", why=" ".join(w)); print("the person is told")
     elif what == "gpu":
         need(1, "gpu SONG auto|NAME"); do("gpu", gpu=" ".join(w)); print("set")
     else:

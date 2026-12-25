@@ -84,6 +84,10 @@ class change:
     def __exit__(self, kind, *a):
         try:
             if kind is None:
+                if self.d.get("stuck") and self.d["stuck"].get("new") is None:
+                    self.d["stuck"] = None              # (something changed: it can go on)
+                elif self.d.get("stuck"):
+                    del self.d["stuck"]["new"]
                 _save(self.dir, self.d)
         finally:
             _LOCK.release()
@@ -292,6 +296,18 @@ def say(job_dir, shot, text, by):
         text = _text(text, "what's wrong", 2, 1000)
         _note(d, shot, text, by, "person")
         own_rule(d["song"], [{"shot": shot, "text": text}])
+        return d
+
+
+def stuck(job_dir, why):
+    """The agent gives up for now: the film waits for the person, until anything about it changes."""
+    with change(job_dir) as d:
+        d["stuck"] = {"why": _text(why, "why", 3, 400), "at": time.time(), "new": True}
+        return d
+
+
+def go_on(job_dir):
+    with change(job_dir) as d:
         return d
 
 
@@ -859,6 +875,8 @@ def todo(d):
 def waits(d):
     """What a film waits for, in words for the page."""
     run = [t for t in d["tasks"] if t["state"] in ("queued", "running")]
+    if d.get("stuck") and not run and d["state"] in ("wanted", "making"):
+        return "stuck", "The AI got stuck: " + d["stuck"]["why"]
     if d["state"] == "story?":
         return "you", "Read the story and say yes, or what should be different"
     if d["state"] == "film?":

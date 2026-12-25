@@ -190,9 +190,9 @@ What it does is under [A video of its own](#a-video-of-its-own). It needs ComfyU
    extra nodes).
 2. **ComfyUI**: `COMFYUI_URL=http://comfyui:8188` in `.env`, then `docker compose --profile films up -d`. For one that runs elsewhere,
    its address as the Studio reaches it. ComfyUI has no login either: never open it to a network you don't trust.
-3. **The agent**: a key with *read* and *film* (step 5), then `tools/film-agent`. It waits until somebody asks for a film and starts an
-   agent for each stretch of work (Claude Code unless `FILM_AGENT` says otherwise); `deploy/film-agent.service.example` keeps it running. It
-   spends your plan or API credit. You can also just tell an agent of yours: "make a film for SONG".
+3. **The agent**: a key with *read* and *film* (step 5), then `tools/film-agent`: it makes the films that are asked for (with Claude Code
+   unless `FILM_AGENT` says otherwise) and ends when they wait for you. To have it start by itself when you press *Make a film*, with nothing
+   running in between: `deploy/film-agent.service.example`. It spends your plan or API credit. You can also just tell an agent of yours: "make a film for SONG".
 4. Check: `ks film machines`, or `check-setup.py`. The song's page now offers *No music video? Make one*.
 
 ### 7. A second GPU (optional)
@@ -232,7 +232,7 @@ the same time; on a film's page you can choose one. A card on which a game or an
 | the container sees no card | the NVIDIA Container Toolkit; after a driver update, restart the container |
 | no lyrics preview | `python -I get_renderer.py` |
 | the page has no *Make one* for films | `COMFYUI_URL` is empty, or the Studio wasn't restarted (`docker compose up -d`) |
-| a film stands still | its page says whose turn it is; the AI's: is `tools/film-agent` running? |
+| a film stands still | its page says whose turn it is; the AI's: was `tools/film-agent` started (step 6)? |
 
 ## A video of its own
 

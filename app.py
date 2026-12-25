@@ -2585,6 +2585,8 @@ def _film_worker(server=None):
     busy = (lambda: film_card_busy(server, engine, bool(loaded)) or (loaded and time.time() - loaded > FILM_LOOK_S and "a look at who else needs it")) if server else film_busy
     while not _FILM["stop"]:
         try:
+            if server is None:
+                film_call_agent()
             want = _film_wants(server)
             why = busy() if want else None        # (looking costs something: only when there's work)
             if server:
@@ -2631,12 +2633,32 @@ def film_view(jid):
     return {"on": bool(C.COMFYUI_URL), "film": v, "cards": cards}
 
 
+FILM_AGENT = os.path.join(C.DATA, "film-agent.wanted")     # there while a film needs its agent: what starts tools/film-agent (deploy/film-agent.path.example)
+
+
+def film_call_agent():
+    """Put the file there, or take it away: nothing has to run all the time just to look whether there's a film to make."""
+    want = False
+    for jid in list(_FILM["jobs"]):
+        try:
+            d = film.load(job_path(jid), must=False)
+            want = want or bool(d) and film.waits(d)[0] in ("agent", "machine")
+        except (HTTPException, ValueError):
+            pass
+    if want != os.path.exists(FILM_AGENT):
+        if want:
+            open(FILM_AGENT, "w").close()
+        else:
+            os.remove(FILM_AGENT)
+
+
 def films_waiting():
     """How many films wait for the person's yes or no."""
     n = 0
     for jid in list(_FILM["jobs"]):
         try:
-            n += (film.load(job_path(jid), must=False) or {}).get("state") in ("story?", "film?")
+            d = film.load(job_path(jid), must=False)
+            n += bool(d) and film.waits(d)[0] in ("you", "stuck")
         except (HTTPException, ValueError):
             pass
     return n
@@ -2765,6 +2787,8 @@ FILM_DO = {
     "audit": lambda jid, b, by: {"left": film.audit(job_path(jid), b.get("role"), b.get("answers"), by)},
     "note-done": lambda jid, b, by: film.note_done(job_path(jid), str(b.get("note") or ""), b.get("how"), by) and None,
     "cancel": lambda jid, b, by: film.cancel(job_path(jid)),
+    "stuck": lambda jid, b, by: film.stuck(job_path(jid), b.get("why")) and None,
+    "go-on": lambda jid, b, by: film.go_on(job_path(jid)) and None,
     "gpu": lambda jid, b, by: film.set_gpu(job_path(jid), b.get("gpu"), [c["name"] for c in comfy.servers()]) and None,
 }
 

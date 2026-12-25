@@ -1,0 +1,10 @@
+# Starts the film agent when the Studio puts this file into its data folder: somebody asked for a film, or answered. Nothing runs until then.
+# (see film-agent.service.example; with `loginctl enable-linger` it also works while you're not signed in)
+[Unit]
+Description=KaraPOW! Studio: a film needs its agent
+
+[Path]
+PathExists=/path/to/karapow-studio/data/film-agent.wanted
+
+[Install]
+WantedBy=default.target

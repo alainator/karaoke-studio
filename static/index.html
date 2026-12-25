@@ -1059,7 +1059,7 @@ async function loadPrint(id, p) {
 // ---- a comic video of its own (film.py): the story, the AI's review, yours ----
 const FM = {timer: null, open: {}};
 const fmTyped = box => [...box.querySelectorAll("textarea")].some(t => t.value.trim()) || box.contains(document.activeElement) && /TEXTAREA|SELECT/.test(document.activeElement.tagName);
-const fmWho = {you: "Your turn", agent: "The AI's turn", machine: "Being drawn"};
+const fmWho = {stuck: "Stuck", you: "Your turn", agent: "The AI's turn", machine: "Being drawn"};
 function fmGpu(d, cur) {
   return d.cards.length ? `<label class="hint">Graphics card <select id="fmgpu" class="dispsel" style="width:auto"><option value="auto">Automatic: whichever is free</option>${d.cards.map(c => `<option${c === cur ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : "";
 }
@@ -1091,12 +1091,12 @@ function filmHtml(id, d) {
   const w = f.waits, p = f.progress, done = p.shots ? Math.round(50 * (p.pictures + p.takes) / p.shots) : 0, st = f.story, open = f.notes.filter(n => !n.done);
   const ask = f.state === "story?" || f.state === "film?", failed = f.tasks.filter(t => t.state === "failed");
   const cmp = Object.entries(f.audits.compare || {});
-  return `<div class="fmhead"><h3>Its own film</h3><span class="tag ${w.for === "you" ? "warn" : f.state === "approved" ? "good" : ""}">${f.state === "approved" ? "Finished" : fmWho[w.for] || ""}</span></div>
+  return `<div class="fmhead"><h3>Its own film</h3><span class="tag ${w.for === "you" || w.for === "stuck" ? "warn" : f.state === "approved" ? "good" : ""}">${f.state === "approved" ? "Finished" : fmWho[w.for] || ""}</span></div>
     <div>${esc(w.text)}</div>
     ${f.state === "making" ? `<div class="fmbar"><i style="width:${done}%"></i></div><div class="hint">${p.pictures} of ${p.shots} pictures and ${p.takes} of ${p.shots} moving shots passed their check${f.cut ? `, cut ${f.cut.n}×` : ""}</div>` : ""}
     ${failed.length ? `<div class="hint" style="color:var(--bad)">${esc(failed[failed.length - 1].error)}</div>` : ""}
     <div class="row" style="margin-top:8px">${f.state !== "approved" ? fmGpu(d, f.gpu) : ""}${f.cut ? `<button class="ghost" id="fmwatch">▶ Watch the film with the song</button>` : ""}
-      ${f.tasks.some(t => t.state !== "failed") ? `<button class="ghost" id="fmcancel">Take back what's queued</button>` : ""}<button class="ghost danger" id="fmdel" style="margin-left:auto">Remove…</button></div>
+      ${w.for === "stuck" ? `<button class="primary" id="fmgoon">Try again</button>` : ""}${f.tasks.some(t => t.state !== "failed") ? `<button class="ghost" id="fmcancel">Take back what's queued</button>` : ""}<button class="ghost danger" id="fmdel" style="margin-left:auto">Remove…</button></div>
     ${f.idea && !st ? `<div class="hint" style="margin-top:8px">Your wish: ${esc(f.idea)}</div>` : ""}
     ${st ? `<div class="fmsec"><h4>Your review</h4>
       ${ask || f.state === "approved" ? "" : `<div class="hint">You can say something at any time; it's put right before you're asked again.</div>`}
@@ -1135,6 +1135,7 @@ async function loadFilm(id, d) {
   on("fmyes", async () => { const film = d.film.state === "film?"; if (await go("/answer", {yes: true, notes: notes()}, film ? "It's being made into a version of the song" : "It's being drawn")) if (film) renderVideos(id); });
   on("fmno", async () => { const n = notes(); if (!n.length) return toast("Say what's wrong first: under a shot, or about the whole");
     if (d.film.state === "making") { for (const x of n) if (!await go("/say", x)) return; toast("The AI puts it right"); } else go("/answer", {yes: false, notes: n}, "Sent back"); });
+  on("fmgoon", () => go("/go-on", {}, "It tries again"));
   on("fmcancel", () => go("/cancel", {}, "Taken back"));
   on("fmdel", () => { if (confirm("Remove this film and everything drawn for it? A version made from it stays.")) go("", null, "Removed", "DELETE"); });
   on("fmwatch", () => { const f = d.film; watchVideo(id, `/api/jobs/${id}/film/file/cut?v=${f.cut.sha}`, "film"); $("#pv").scrollIntoView({behavior: "smooth", block: "center"}); $("#pv").play().catch(() => {}); });
@@ -2835,7 +2836,7 @@ async function loadFilms() {
   const box = $("#rvfilms"); let d; try { d = await api("/api/films"); } catch (e) { return; }
   const list = d.films.filter(f => f.state !== "approved").sort((a, b) => (b.waits.for === "you") - (a.waits.for === "you"));
   box.hidden = !list.length;
-  box.innerHTML = `<b>Films for songs without a video</b><div class="reqs" style="margin-top:8px">${list.map(f => `<div class="req"><a class="lnk" href="#jobs/${esc(f.id)}">${esc(f.artist)} – ${esc(f.title)}</a> ${f.waits.for === "you" ? '<span class="tag warn">your turn</span>' : ""}<div class="note">${esc(f.waits.text)}</div></div>`).join("")}</div>`;
+  box.innerHTML = `<b>Films for songs without a video</b><div class="reqs" style="margin-top:8px">${list.map(f => `<div class="req"><a class="lnk" href="#jobs/${esc(f.id)}">${esc(f.artist)} – ${esc(f.title)}</a> ${f.waits.for === "you" || f.waits.for === "stuck" ? '<span class="tag warn">your turn</span>' : ""}<div class="note">${esc(f.waits.text)}</div></div>`).join("")}</div>`;
 }
 // pictures to look at: those that came out badly, or without a face, twelve at a time (prints.py)
 async function loadWeak() {
