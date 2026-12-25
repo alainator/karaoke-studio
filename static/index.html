@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KaraPOW! Studio</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='12' r='8' fill='%23ffd23f'/%3E%3Crect x='14' y='18' width='4' height='12' rx='2' fill='%23ffd23f'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="/static/pwa/icon-192.png?v=2">
 <link rel="stylesheet" href="/static/theme.css">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <meta name="theme-color" content="#130708">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Studio">
-<link rel="apple-touch-icon" href="/static/pwa/apple-180.png">
+<link rel="apple-touch-icon" href="/static/pwa/apple-180.png?v=2">
 <style>
 /* The Studio's layout. Colours, fonts, buttons, chips, tags, cards and tables come from theme.css (Encore's look). */
-header { display: flex; align-items: center; gap: 18px; padding: 8px 20px; position: sticky; top: 0; background: var(--header-bg); z-index: 5; flex-wrap: wrap; }
+header { display: flex; align-items: center; gap: 18px; padding: 5px 20px; position: sticky; top: 0; background: var(--header-bg); z-index: 5; flex-wrap: wrap; }
 header h1 { font-size: 21px; line-height: 1; margin: 0; letter-spacing: -.02em; }
-header h1 i { font-style: normal; color: #FF6B9A; }
-header h1 span { background: var(--paper); color: var(--ink); font-size: 13px; letter-spacing: 0; padding: 4px 8px 5px; transform: rotate(-3deg); }
+header h1 img { display: block; }
+header h1 span { background: var(--paper); color: var(--ink); font-size: 14px; letter-spacing: 0; padding: 5px 9px 6px; transform: rotate(-3deg); margin-left: -4px; }
 header h1 a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 9px; border-radius: var(--r-s); }
 /* the sign on top of a page: its name on a slanted panel, and beside it what the songs look like on the TV */
 .sign { position: relative; display: flex; height: 118px; margin: -20px 0 18px; background: var(--ink); overflow: hidden; border-bottom: 4px solid var(--ink); }
@@ -300,7 +300,7 @@ a.lnk:hover { text-decoration: underline; }
 </head>
 <body>
 <header>
-  <h1><a href="#make"><b style="font-weight:400">KaraPOW<i>!</i></b> <span>Studio</span></a></h1>
+  <h1><a href="#make"><img src="/static/karapow-logo.webp" width="89" height="48" alt="KaraPOW!"> <span>Studio</span></a></h1>
   <nav>
     <button data-v="make" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l5 9.5-3.4 7h-3.2L7 12z"/><path d="M12 3v8.6"/><circle cx="12" cy="13" r="1.4"/><path d="M9.6 21.5h4.8"/></svg>Make</button>
     <button data-v="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h12v14H8z"/><path d="M8 7H4v14h12v-4"/><path d="M8 9.5h12M14 3v6.5"/></svg>Songs</button>

@@ -7733,7 +7733,7 @@ def manifest():
         b = open(f"{HERE}/static/pwa/{name}", "rb").read()
         return {"src": "data:image/png;base64," + base64.b64encode(b).decode(), "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
     m = {"name": C.STUDIO_NAME if getattr(C, "STUDIO_NAME", "") else "KaraPOW! Studio", "short_name": "Studio", "start_url": "/",
-         "scope": "/", "display": "standalone", "background_color": "#15111c", "theme_color": "#15111c",
+         "scope": "/", "display": "standalone", "background_color": "#2E1115", "theme_color": "#130708",
          "description": "Make karaoke songs, answer the party's requests, fix lyrics.",
          "icons": [icon("icon-192.png", 192, "any"), icon("icon-512.png", 512, "any"), icon("icon-maskable-512.png", 512, "maskable")]}
     return JSONResponse(m, media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})

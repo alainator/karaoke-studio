@@ -7,7 +7,7 @@ self.addEventListener("push", function (e) {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: "KaraPOW! Studio", body: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.title || "KaraPOW! Studio", {
-    body: d.body || "", icon: "/static/pwa/icon-192.png", badge: "/static/pwa/icon-192.png", tag: d.tag || undefined,
+    body: d.body || "", icon: "/static/pwa/icon-192.png?v=2", badge: "/static/pwa/icon-192.png?v=2", tag: d.tag || undefined,
     data: { url: d.url || "/" },
   }));
 });
