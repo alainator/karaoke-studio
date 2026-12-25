@@ -9,6 +9,7 @@ For an agent that makes a video for a song that has none. They come from a pilot
    - An activity is shown from behind, from the side at a distance, or by its result: somebody bent over a sewing machine from behind, not fingers at a needle.
    - Closeness is shown with heads and shoulders, not with hands on hands.
    - A departure is shown through the window of the bus, not with a hand on its door.
+   - Sadness is shown with eyes, brows and posture. Drawn tears stick to the lids, bounce and change shape: leave them out.
    - No mirrors, no smoke, no text in the picture.
 3. **At most one risky shot in the film**, and only when the story can't do without it.
 4. **Make a reference sheet and keep to it:** a picture of every person (face, hair, clothes, jewelry, nails) and of every prop that appears twice.
@@ -25,7 +26,7 @@ Look at it as somebody who has never read the prompt. Answer in words, not with 
 4. **Nothing goes through anything:** no arm through a machine, no needle in a finger, no string over a hand that lies on it.
 5. **Lines that must join do join:** string to its bow, thread to its seam, strap to its bag, spout to its tap. A seam is one thin straight line in the color of the cloth.
 6. **Measure the props** against the head and compare with the number from step 1.5.
-7. **Compare with the reference sheet:** hair, clothes, ring on the right hand, nails, the same car with the same lamps and mirrors.
+7. **Compare with the reference sheet:** hair, clothes, nails, jewelry (a wedding ring sits on the ring finger, the fourth counted from the thumb, on the same hand in every shot; nothing new appears), the same car with the same lamps and mirrors.
 8. **The people in the background** have to pass 3 and 4 as well, and two couples aren't copies of each other.
 
 A picture that fails is drawn again or replaced by an easier shot. After two failed tries on the same spot, change the shot. Don't repair a third time.
