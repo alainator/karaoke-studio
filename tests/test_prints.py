@@ -6,6 +6,7 @@ style or country. No network, no real songs; made-up names."""
 import io, json, os, shutil, signal, subprocess, sys, time, unittest
 
 from tests import _env  # noqa: F401  (must come first: throwaway folders)
+from unittest import mock
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 import app as A  # noqa: E402
@@ -54,6 +55,17 @@ class FakePen:
 
     def close(self):
         pass
+
+
+class Signs(unittest.TestCase):
+    def test_pictures_for_the_lists_and_signs(self):
+        self.assertEqual(jcall(A.app, "GET", "/api/prints/some")[2], {"items": []})              # (off: none, and the lists say nothing of them)
+        idx = {"songs": {f"20260101-00000{i}-x": {"rev": f"r{i}", "hue": "#112233" if i else None} for i in range(5)}}
+        with mock.patch.object(A.C, "PRINTS", True), mock.patch.object(A.prints, "read_index", lambda out: idx):
+            items = jcall(A.app, "GET", "/api/prints/some?n=3")[2]["items"]
+            self.assertEqual((len(items), len({x["id"] for x in items})), (3, 3))
+            self.assertEqual(len(jcall(A.app, "GET", "/api/prints/some?n=999")[2]["items"]), 5)
+            self.assertEqual(A.song_pics()["20260101-000000-x"]["hue"], "#714D4F")
 
 
 class Rules(unittest.TestCase):

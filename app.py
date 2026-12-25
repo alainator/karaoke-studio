@@ -8,7 +8,7 @@ Search (YouTube + LRCLIB) -> job (pipeline.py subprocess, one at a time on the G
 plays (optionally deleting the older YouTube lyric version), listed in its catalog.json.
 There is no login of its own: put it behind an authenticating reverse proxy, or keep it on 127.0.0.1.
 """
-import argparse, asyncio, functools, glob, hashlib, http.cookiejar, io, ipaddress, json, math, os, queue, re, secrets, shutil, sqlite3, subprocess, sys
+import argparse, asyncio, functools, glob, hashlib, http.cookiejar, io, ipaddress, json, math, os, queue, random, re, secrets, shutil, sqlite3, subprocess, sys
 import threading, time, uuid
 import logging, logging.handlers
 import unicodedata, urllib.error, urllib.parse, urllib.request
@@ -804,14 +804,29 @@ def _summary(job):
 @app.get("/api/jobs")
 def list_jobs(brief: int = 0):
     """Every song, newest first. brief=1: only what the Songs list shows (about a fifth of the size)."""
-    out = []
+    out, pics = [], song_pics() if brief else {}
     for jid in sorted(os.listdir(JOBS), reverse=True):
         if ID_RE.match(jid) and os.path.exists(f"{JOBS}/{jid}/job.json"):
             try:
-                out.append(brief_summary(summary(load(jid))) if brief else summary(load(jid)))
+                x = brief_summary(summary(load(jid))) if brief else summary(load(jid))
+                out.append(dict(x, pic=pics[jid]) if jid in pics else x)
             except Exception:
                 pass
     return out
+
+
+def song_pics():
+    """{song: {"rev", "hue"}} of the published songs' comic pictures (prints.py), for the lists and the signs of the web app."""
+    if not C.PRINTS:
+        return {}
+    return {k: {"rev": v["rev"], "hue": v.get("hue") or "#714D4F"} for k, v in prints.read_index(os.path.join(LIB, prints.LIB_DIR))["songs"].items() if v.get("rev")}
+
+
+@app.get("/api/prints/some")
+def some_prints(n: int = 3):
+    """A few songs' comic pictures, other ones every time: the signs on top of the pages."""
+    have = song_pics()
+    return {"items": [dict(have[k], id=k) for k in random.sample(sorted(have), min(len(have), max(0, min(n, 60))))]}
 
 
 BRIEF_KEYS = ("id", "artist", "title", "yt", "status", "step", "created", "finished", "error", "published", "waiting",
@@ -864,6 +879,9 @@ def get_job(jid: str):
     s["log"] = job.get("log", [])[-30:]
     s["steps"] = STEPS
     if job.get("status") == "done":
+        rec = C.PRINTS and print_record(jid)
+        if rec:      # its comic pictures, for the sign on top of its page
+            s["pic"] = {"rev": rec["rev"], "hue": rec.get("hue") or "#714D4F", "kinds": [k[:-5] for k in prints.kinds(rec) if re.fullmatch(r"(card|d\d)\.webp", k)]}
         s["videos"] = videos_listing(jid, job)
         try:  # how the lyrics can be shown (songs with original-script lines), and how this song shows them
             lines = load_lines(job_path(jid, "words.json"))

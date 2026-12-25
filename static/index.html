@@ -7,25 +7,46 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='12' r='8' fill='%23ffd23f'/%3E%3Crect x='14' y='18' width='4' height='12' rx='2' fill='%23ffd23f'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/theme.css">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
-<meta name="theme-color" content="#15111c">
+<meta name="theme-color" content="#130708">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Studio">
 <link rel="apple-touch-icon" href="/static/pwa/apple-180.png">
 <style>
 /* The Studio's layout. Colours, fonts, buttons, chips, tags, cards and tables come from theme.css (Encore's look). */
-header { display: flex; align-items: center; gap: 18px; padding: 10px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--header-bg); backdrop-filter: blur(10px); z-index: 5; flex-wrap: wrap; }
-header h1 { font-size: var(--fs-xl); line-height: 1.1; margin: 0; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; }
-header h1 span { color: var(--wipe); }
-header h1 a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 8px; border-radius: var(--r-s); }
+header { display: flex; align-items: center; gap: 18px; padding: 8px 20px; position: sticky; top: 0; background: var(--header-bg); z-index: 5; flex-wrap: wrap; }
+header h1 { font-size: 21px; line-height: 1; margin: 0; letter-spacing: -.02em; }
+header h1 i { font-style: normal; color: #FF6B9A; }
+header h1 span { background: var(--paper); color: var(--ink); font-size: 13px; letter-spacing: 0; padding: 4px 8px 5px; transform: rotate(-3deg); }
+header h1 a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 9px; border-radius: var(--r-s); }
+/* the sign on top of a page: its name on a slanted panel, and beside it what the songs look like on the TV */
+.sign { position: relative; display: flex; height: 118px; margin: -20px 0 18px; background: var(--ink); overflow: hidden; border-bottom: 4px solid var(--ink); }
+.sign .name { position: relative; z-index: 1; flex: 1 1 46%; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 56px 0 22px; background: var(--c); color: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%); }
+.sign .name::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(19, 7, 8, .3) 1.7px, transparent 2px) 0 0 / 8px 8px; -webkit-mask: linear-gradient(100deg, transparent 45%, #000); mask: linear-gradient(100deg, transparent 45%, #000); } .sign .name > * { position: relative; }
+.sign.song { height: 150px; margin-top: 8px; } .sign.song h2 { font-size: clamp(24px, 3.6vw, 38px); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .08em; } .sign.song p { font-size: 18px; }
+.sign h2 { margin: 0; font-size: clamp(27px, 4.4vw, 42px); line-height: 1; color: var(--ink); letter-spacing: -.025em; }
+.sign p { margin: 0; font-weight: 700; font-size: var(--fs-m); line-height: 1.25; }
+.sign .pics { flex: 1 1 54%; display: flex; gap: 0; margin-left: -28px; min-width: 0; }
+.sign .pics i { flex: 1; min-width: 0; margin-left: -26px; background: #55282D center 28% / cover no-repeat; clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%); }
+.sign .pics i:last-child { clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%); }
+@media (max-width: 600px) { .sign { height: 76px; margin: -14px 0 12px; } .sign h2 { font-size: 25px; } .sign .name { flex-basis: 70%; padding: 0 38px 0 14px; } .sign p { display: none; }
+  .sign.song { height: auto; min-height: 112px; margin-top: 8px; } .sign.song .name { padding-block: 12px; } .sign.song p { display: block; font-size: 15px; } .sign .pics i:nth-child(n+2) { display: none; } .sign .pics i:first-child { clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%); } }
+/* how a song is made, on the Make page while nothing is searched */
+.how[hidden] { display: none; }
+.how { display: flex; margin-top: 26px; background: var(--ink); padding: 5px; }
+.how div { flex: 1; min-width: 0; min-height: 190px; padding: 18px 44px 18px 40px; margin-left: -29px; background-color: var(--row); clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%); }
+.how div:first-child { margin-left: 0; padding-left: 20px; clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%); } .how div:last-child { clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%); }
+.how b { display: block; font: 400 26px/1.05 var(--font-sign); margin-bottom: 8px; } .how span { color: var(--text); }
+.how div:last-child { background-color: var(--paper); --dot: rgba(19, 7, 8, .1); color: var(--ink); } .how div:last-child span { color: var(--ink); }
+@media (max-width: 700px) { .how { flex-direction: column; gap: 5px; } .how div, .how div:first-child, .how div:last-child { margin: 0; padding: 14px 16px; min-height: 0; clip-path: none; } }
 a.back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 700; padding: 6px 10px 6px 0; border-radius: var(--r-s); }
 a.back:hover { color: var(--accent); }
 .detail-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
 .detail-head h2 { margin: 0; font-size: var(--fs-xxl); line-height: 1.1; }
 nav { display: flex; gap: 4px; flex-wrap: wrap; }
-nav button { background: none; border: var(--bw) solid transparent; color: var(--muted); padding: 6px 13px; border-radius: var(--r-m); font-weight: 700; display: inline-flex; align-items: center; }
-nav button:hover { color: var(--text); background: var(--raised); }
-nav button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent-edge); font-weight: 800; }
+nav button { background: none; border: 0; color: var(--text); padding: 7px 13px 9px; border-radius: var(--r-m); font-weight: 700; display: inline-flex; align-items: center; }
+nav button:hover { background: var(--wall); }
+nav button.on { background: var(--lamp); color: var(--ink); font-weight: 800; box-shadow: inset 0 -4px 0 var(--sel-lip); }
 #gpu { margin-left: auto; color: var(--muted); font-size: var(--fs-s); font-weight: 700; font-variant-numeric: tabular-nums; }
 main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
 .view { display: none; } .view.on { display: block; }
@@ -38,6 +59,12 @@ h2 { font-size: var(--fs-xl); line-height: 1.15; margin: 28px 0 10px; color: var
 @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
 .list { display: flex; flex-direction: column; gap: 8px; }
 .card { padding: 10px; display: flex; gap: 12px; align-items: center; cursor: pointer; }
+/* the list of songs: rows that touch, each with its comic picture on the right, as in KaraPOW!'s queue */
+.jobs.list { gap: 0; } .jobs .card { border-top-width: 0; padding: 0 0 0 16px; min-height: 76px; gap: 14px; overflow: hidden; } .jobs .card:first-child { border-top-width: 2px; }
+.jobs .card .t { font: 800 18px/1.2 var(--font-display); letter-spacing: -.01em; } .jobs .card .t span { font: 700 var(--fs-m)/1.2 var(--font-body); color: var(--muted); letter-spacing: 0; }
+.jobs .card .in { flex: 1; min-width: 0; padding: 9px 0; } .jobs .card .status { margin-top: 5px; }
+.jobs .card img { order: 3; background: var(--key); align-self: stretch; width: 232px; height: 76px; aspect-ratio: auto; border-radius: 0; margin: 0; border-left: 9px solid var(--h, var(--rule)); clip-path: none; }
+@media (max-width: 600px) { .jobs .card { padding-left: 12px; gap: 8px; min-height: 84px; } .jobs .card img { width: 96px; height: auto; border-left-width: 6px; } .jobs .card .t { font-size: 16px; } }
 #pastecard textarea { width: 100%; margin-top: 8px; border-radius: var(--r-s); padding: 8px; font-size: 14px; }
 .card img { width: 120px; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; flex: none; background: #000; }
 .card .t { overflow-wrap: anywhere; }
@@ -52,11 +79,12 @@ h2 { font-size: var(--fs-xl); line-height: 1.15; margin: 28px 0 10px; color: var
 .makebar input { flex: 1 1 160px; padding: 8px 12px; font-size: var(--fs-m); }
 .makebar select { padding: 8px 10px; font-size: 14px; max-width: 100%; border-radius: var(--r-s); }
 .jobs .card { cursor: pointer; }
-.steps { display: flex; gap: 3px; margin-top: 6px; }
-.steps i { height: 4px; flex: 1; border-radius: 4px; background: var(--line); }
-.steps i.d { background: var(--wipe); } .steps i.a { background: var(--wipe); }
+.steps { display: flex; gap: 0; margin-top: 7px; max-width: 420px; }
+.steps i { height: 12px; flex: 1; margin-left: -4px; background: var(--ink); clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.steps i.d { background: var(--lamp); } .steps i.a { background: #FF6B9A; }
 .status { font-size: var(--fs-xs); }
-.player { position: relative; background: #000; border-radius: var(--r-l); overflow: hidden; }
+.player { position: relative; background: #000; overflow: hidden; outline: 3px solid var(--ink); }
+.desk { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; font-size: 13px; color: #3A5E7D; margin: -4px 0 8px; }
 .player video { width: 100%; display: block; aspect-ratio: 16/9; }
 /* SubtitlesOctopus pins its layer with position:fixed (fine on a TV page, wrong on a scrolling one) */
 .player .libassjs-canvas-parent { position: relative !important; }
@@ -158,7 +186,7 @@ select.sg { border-width: 1px; border-radius: 6px; padding: 5px 4px; font-size: 
 .vids label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--text); margin: 0; }
 
 /* finding songs: a search box, filter chips with counts and a sort, sticky under the header */
-.finder { position: sticky; top: var(--hdr, 58px); z-index: 4; background: var(--header-bg); backdrop-filter: blur(10px); padding: 12px 0 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.finder { position: sticky; top: var(--hdr, 58px); z-index: 4; background: var(--wall); padding: 12px 0 10px; margin-bottom: 10px; }
 .finder .frow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .finder input[type=search] { flex: 1 1 260px; min-width: 0; background: var(--surface); padding: 10px 14px; font-size: 16px; font-weight: 700; }
 .finder select { background: var(--surface); padding: 9px 8px; font-size: 15px; font-weight: 700; max-width: 100%; }
@@ -178,7 +206,7 @@ a.lnk:hover { text-decoration: underline; }
 #dupwarn .aibox { margin: 0; border-color: var(--warn); background: var(--warn-tint); }
 .libtable td:first-child { overflow-wrap: anywhere; }
 .nbadge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: var(--r-pill); font-size: 12px; line-height: 18px; text-align: center; }
-nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
+
 .nbadge:empty { display: none; }
 .reqs { display: flex; flex-direction: column; gap: 8px; }
 .req { padding: 10px 14px; }
@@ -249,9 +277,9 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
 .fmsec { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
 .fmsec h4 { margin: 0 0 4px; font-size: var(--fs-l); }
 .fmshots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
-.fmshot { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); padding: 8px; min-width: 0; overflow-wrap: anywhere; }
+.fmshot { background: var(--wall); border: 2px solid var(--ink); border-radius: 0; padding: 8px; min-width: 0; overflow-wrap: anywhere; }
 .fmshot.odd { border-color: var(--warn); }
-.fmshot img, .fmshot video, .fmnone { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 5px; background: #130708; display: block; }
+.fmshot img, .fmshot video, .fmnone { width: 100%; aspect-ratio: 16/9; object-fit: cover; outline: 2px solid var(--ink); background: #130708; display: block; }
 .fmnone { display: grid; place-items: center; color: var(--subtle); font-size: var(--fs-s); }
 .fmshot .t { font-weight: 700; margin-top: 6px; } .fmshot .m { font-size: var(--fs-s); color: var(--muted); margin-top: 3px; }
 .fmshot textarea, #fmidea, #fmall { width: 100%; border-radius: var(--r-s); padding: 7px 9px; font-size: 14px; margin-top: 6px; min-height: 40px; }
@@ -262,7 +290,7 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
 </head>
 <body>
 <header>
-  <h1><a href="#make">🎤 KaraPOW! <span>Studio</span></a></h1>
+  <h1><a href="#make"><b style="font-weight:400">KaraPOW<i>!</i></b> <span>Studio</span></a></h1>
   <nav>
     <button data-v="make" class="on">Make</button>
     <button data-v="jobs">Songs</button>
@@ -276,6 +304,7 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
 </header>
 <main>
   <section id="v-make" class="view on">
+    <div class="sign" style="--c:#FFC42E"><div class="name"><h2>Make a song</h2><p>Find the video and the words, and it gets drawn up</p></div><div class="pics" aria-hidden="true"></div></div>
     <div id="searchpane">
     <form class="search" id="sform">
       <input type="text" id="q" placeholder="Artist - Title, or a YouTube link   (e.g. Linkin Park - Numb)" autocomplete="off">
@@ -283,11 +312,13 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
     </form>
     <p class="hint">Finds the official music video and timed lyrics. Pick one of each, then Make. A pasted YouTube link uses that video and names the song from its title. Latin-alphabet languages, Japanese, Korean and Mandarin Chinese (romanized, with the original line shown above). <a class="lnk" href="#make/import" id="implink">Import a list…</a> (a YouTube playlist, or many songs at once)</p>
     <div id="results"></div>
+    <div class="how" id="how"><div class="dots"><b>1. Find</b><span>Type artist and title. The Studio looks for the official video and timed words.</span></div><div class="dots"><b>2. Pick</b><span>Take one of each, or keep what it suggests.</span></div><div class="dots"><b>3. Make</b><span>The voice goes, the words light up in time. Then it's ready for the party.</span></div></div>
     </div>
     <div id="importpane" style="display:none"></div>
   </section>
 
   <section id="v-jobs" class="view">
+    <div class="sign" style="--c:#FF9A4A"><div class="name"><h2>Songs</h2><p>Everything on the desk</p></div><div class="pics" aria-hidden="true"></div></div>
     <div id="jobdetail"></div>
     <div id="jobsindex">
       <div class="finder" id="jobfinder">
@@ -305,6 +336,7 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
   </section>
 
   <section id="v-lib" class="view">
+    <div class="sign" style="--c:#62BAFF"><div class="name"><h2>Library</h2><p>What KaraPOW! can play</p></div><div class="pics" aria-hidden="true"></div></div>
     <div class="finder" id="libfinder">
       <div class="frow">
         <input type="search" id="lq" placeholder="Find in the library: artist, title…   ( / )" autocomplete="off" aria-label="Find in the library">
@@ -322,6 +354,7 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
   </section>
 
   <section id="v-requests" class="view">
+    <div class="sign" style="--c:#FF6B9A"><div class="name"><h2>Requests</h2><p>What guests want to sing</p></div><div class="pics" aria-hidden="true"></div></div>
     <div id="appbar" class="appbar"></div>
     <div class="chips" id="rchips" style="margin:0 0 10px"></div>
     <p class="hint">Songs guests asked for in KaraPOW! <b>Find and make</b> searches for it on the Make tab, and the request follows the song you make (being made, ready, published); <b>We have it</b> points it at a song already made; <b>Decline</b> tells the guest no, with a reason.</p>
@@ -330,6 +363,7 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
   </section>
 
   <section id="v-review" class="view">
+    <div class="sign" style="--c:#63D79A"><div class="name"><h2>Review</h2><p>Your ears and eyes have the last word</p></div><div class="pics" aria-hidden="true"></div></div>
     <div class="chips" id="rvchips" style="margin:0 0 10px"></div>
     <p class="hint">Lines whose timing an agent (or ks) changed or wasn't sure about, and words it doubts. Agents can't listen, so they need your ears: play each version (the song with the line lighting up), then say which is right. Picking the one the song doesn't have now puts it in (as an edit: Undo works). Every answer also tells how often each agent gets it right.</p>
     <div id="rvstats" class="hint"></div>
@@ -344,10 +378,12 @@ nav button.on .nbadge { background: var(--on-accent); color: var(--accent); }
   </section>
 
   <section id="v-players" class="view">
+    <div class="sign" style="--c:#BBA2FF"><div class="name"><h2>Players</h2><p>Where the songs are sung</p></div><div class="pics" aria-hidden="true"></div></div>
     <div id="players"></div>
   </section>
 
   <section id="v-agents" class="view">
+    <div class="sign" style="--c:#45D3D0"><div class="name"><h2>Agents</h2><p>The assistants, and what each may do</p></div><div class="pics" aria-hidden="true"></div></div>
     <div id="agents"></div>
   </section>
 </main>
@@ -436,6 +472,7 @@ window.onhashchange = () => {
   $("#searchpane").style.display = imp ? "none" : ""; $("#importpane").style.display = imp ? "" : "none";
   if (imp) openImport(sub || null); else clearTimeout(IMP.timer);
   const detail = v === "jobs" && id;
+  $("#v-jobs > .sign").style.display = detail ? "none" : "";
   $("#jobsindex").style.display = detail ? "none" : "";
   if (detail) { openJob(id); window.scrollTo(0, 0); }
   else { closePlayer(); $("#jobdetail").innerHTML = ""; }
@@ -515,6 +552,7 @@ function lyrText(l) {
     t.lines.map(([at, x]) => `<div>${at != null ? `<span class="lt">${fmt(Math.round(at))}</span>` : ""}${esc(x)}</div>`).join("");
 }
 function renderResults() {
+  if ($("#how")) $("#how").hidden = !!pick.data;
   const d = pick.data;
   if (!pick.video && pick.replaces && pick.replaces.yt) {  // changing a song: start from what it was made with
     pick.video = d.videos.find(v => v.id === pick.replaces.yt) || null;
@@ -849,9 +887,9 @@ function jobState(j) {
 const canCancel = j => (j.status === "queued" || j.status === "running") && !j.cancel_requested;
 function jobLine(j) {
   const nUp = j.updates_n != null ? j.updates_n : (j.updates || []).length;
-  return `<div class="card" data-j="${esc(j.id)}">
-    <img src="https://i.ytimg.com/vi/${esc(j.yt)}/mqdefault.jpg" alt="" loading="lazy">
-    <div style="flex:1;min-width:0"><div class="t">${esc(j.artist)} – ${esc(j.title)}</div>
+  return `<div class="card" data-j="${esc(j.id)}"${j.pic ? ` style="--h:${esc(j.pic.hue)}"` : ""}>
+    <img src="${j.pic ? `/api/jobs/${esc(j.id)}/print/row?v=${esc(j.pic.rev)}` : `https://i.ytimg.com/vi/${esc(j.yt)}/mqdefault.jpg`}" alt="" loading="lazy" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${esc(j.yt)}/mqdefault.jpg'">
+    <div class="in"><div class="t">${esc(j.title)} <span>${esc(j.artist)}</span></div>
     <div class="status ${esc(j.status)}">${esc(jobState(j))}${queueTags(j)}${j.import ? ` <a class="tag" href="#make/import/${esc(j.import.id)}" onclick="event.stopPropagation()" title="Made from an import (Make → Import a list); the import is kept for 24 hours">import · row ${esc(j.import.n)}</a>` : ""}${j.quick ? ` <span class="tag quick" title="Party auto-make made and published it by itself; nobody has played it through yet">quick make, not reviewed</span>` : ""}${nUp ? ` <span class="tag" title="Made with an older version of the studio; the song's page lists what's better now">↻ ${nUp} improvement${nUp === 1 ? "" : "s"} since</span>` : ""}${confTag(j)}</div>${j.status === "running" || j.status === "queued" ? stepBar(j) : ""}</div>
     ${canCancel(j) ? `<button class="ghost danger sm cancelbtn" data-cancel="${esc(j.id)}" title="Stop making this song">✕ Cancel</button>` : ""}</div>`;
 }
@@ -952,6 +990,11 @@ function renderJobs() {
   document.querySelectorAll("#jchips [data-f]").forEach(b => b.onclick = () => { SF.f = b.dataset.f; songsChanged(); });
   const clr = $("#joblist [data-clear]"); if (clr) clr.onclick = () => { SF.q = ""; SF.f = "all"; SF.lang = ""; $("#jq").value = ""; songsChanged(); };
 }
+// the signs on top of the pages: comic pictures of the songs, other ones on every visit
+(async () => {
+  let d; try { d = await api("/api/prints/some?n=21"); } catch (e) { return; }
+  document.querySelectorAll(".sign .pics").forEach((p, k) => { p.innerHTML = d.items.slice(k * 3, k * 3 + 3).map(x => `<i style="background-image:url('/api/jobs/${esc(x.id)}/print/card?v=${esc(x.rev)}')"></i>`).join(""); });
+})();
 function songsChanged() { SF_N = PAGE; lsSet("ks.songs", SF); renderJobs(); }
 $("#jq").value = SF.q; $("#jsort").value = SF.sort;
 $("#jq").oninput = e => { SF.q = e.target.value; songsChanged(); };
@@ -1061,7 +1104,7 @@ const FM = {timer: null, open: {}};
 const fmTyped = box => [...box.querySelectorAll("textarea")].some(t => t.value.trim()) || box.contains(document.activeElement) && /TEXTAREA|SELECT/.test(document.activeElement.tagName);
 const fmWho = {stuck: "Stuck", you: "Your turn", agent: "The AI's turn", machine: "Being drawn"};
 function fmGpu(d, cur) {
-  return d.cards.length ? `<label class="hint">Graphics card <select id="fmgpu" class="dispsel" style="width:auto"><option value="auto">Automatic: whichever is free</option>${d.cards.map(c => `<option${c === cur ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : "";
+  return d.cards.length ? `<label class="hint" style="display:inline-flex;align-items:center;gap:8px">Graphics card <select id="fmgpu" class="dispsel" style="width:auto"><option value="auto">Automatic: whichever is free</option>${d.cards.map(c => `<option${c === cur ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : "";
 }
 function fmChecks(f, s) {      // what the AI saw in a shot, and what it turned down on the way
   const of = s.again || s.id, src = f.shots.find(x => x.id === of), out = [], items = [...Object.values(f.pictures), ...Object.values(f.takes)].filter(x => x.shot === of);
@@ -1142,6 +1185,13 @@ async function loadFilm(id, d) {
   if ($("#fmgpu") && d.film) $("#fmgpu").onchange = e => go("/gpu", {gpu: e.target.value}, "Card set");
   if (d.film && d.film.state !== "approved") again(8000);
 }
+// a song's own colour, light enough for ink letters on it
+function signColor(p) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(p && p.hue || ""); if (!m) return "#E4D8C0";
+  let c = m.slice(1).map(x => parseInt(x, 16)); const lum = () => (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) / 255;
+  while (lum() < .5) c = c.map(x => Math.round(x + (255 - x) * .12) + 1);
+  return `rgb(${c.map(x => Math.min(255, x)).join(",")})`;
+}
 async function openJob(id) {
   if (currentJob !== id) { closePlayer(); ed = null; }
   currentJob = id;
@@ -1163,7 +1213,8 @@ async function openJob(id) {
   if (document.getElementById("pv") && document.getElementById("pv").dataset.id === id) { renderVideos(id, j); showLastEdit(j); return renderPublish(id, j); }
   const r = j.result || {};
   $("#jobdetail").innerHTML = `${backLink()}
-    <div class="row" style="justify-content:space-between;margin:6px 0 10px"><h2 style="margin:0">${esc(j.artist)} – ${esc(j.title)}</h2>
+    <div class="sign song" style="--c:${signColor(j.pic)}"><div class="name"><h2>${esc(j.title)}</h2><p>${esc(j.artist)}</p></div><div class="pics" aria-hidden="true">${j.pic ? j.pic.kinds.slice(0, 3).map(k => `<i style="background-image:url('/api/jobs/${esc(id)}/print/${esc(k)}?v=${esc(j.pic.rev)}')"></i>`).join("") : `<i style="background-image:url('https://i.ytimg.com/vi/${esc(j.yt)}/mqdefault.jpg')"></i>`}</div></div>
+    <div class="row" style="margin:0 0 10px">
       <span class="row"><input id="rn-artist" class="rn" value="${esc(j.artist)}" placeholder="Artist" title="Artist (sets the song's name in the library)">
       <input id="rn-title" class="rn" value="${esc(j.title)}" placeholder="Title"><input id="rn-orig" class="rn" dir="auto" value="${esc(j.title_orig || "")}" placeholder="Original title (紅蓮華)" title="The title in its own script, when the title above is romanized or translated. Players show it next to the title and find the song by it too. Doesn't rename any files."><button class="ghost" id="rnbtn" style="padding:6px 10px;font-size:13px">Rename</button><a class="tag" href="/api/jobs/${esc(id)}/log" target="_blank" rel="noopener" title="Everything the studio printed while making this song">log ↗</a>${j.status !== "running" ? `<button class="ghost" id="chpicks" style="padding:6px 10px;font-size:13px" title="Wrong video or wrong lyrics? Go back to the search for this song, pick again, and make it again in place of this one">← Change video or lyrics</button>` : ""}${r.script === "zh" || r.lang === "zh" || r.lang === "yue" ? `<button class="ghost" id="zhread" style="padding:6px 10px;font-size:13px" title="Whisper can't tell Mandarin from Cantonese singing. Switch the romanization here; the timing stays.">${r.lang === "yue" ? "Jyutping → Pinyin (Mandarin)" : "Pinyin → Jyutping (Cantonese)"}</button>` : ""}</span></div>
     <div class="hint lastedit" id="lastedit"></div>
@@ -1183,7 +1234,7 @@ async function openJob(id) {
     ${j.can_undo_remake ? `<div class="aibox" style="margin-bottom:12px"><div class="row" style="justify-content:space-between">
       <span><b>Remade with the latest version</b>${j.remake_note ? `: ${esc(j.remake_note)}` : ""}.</span>
       <button class="ghost" id="undoremake" title="Put back the lyrics this song had before the remake">Undo remake</button></div></div>` : ""}
-    <div class="player"><video id="pv" data-id="${esc(id)}" controls playsinline preload="auto" src="/api/jobs/${esc(id)}/file/video.mp4?v=${Math.round(j.video_v || j.finished || 0)}"></video></div>
+    <div class="sheet"><div class="desk"><span>${esc(j.artist)}, ${esc(j.title)}</span><span>${mmss(r.duration || 0)}</span></div><div class="player"><video id="pv" data-id="${esc(id)}" controls playsinline preload="auto" src="/api/jobs/${esc(id)}/file/video.mp4?v=${Math.round(j.video_v || j.finished || 0)}"></video></div></div>
     <div class="controls">
       <div class="ctl"><label><span>Guide vocals</span><span id="voxv">off</span></label><input type="range" id="voxr" min="0" max="100" value="0"></div>
       <div class="ctl"><label><span>Speed</span><span class="hint"><kbd>[</kbd> <kbd>]</kbd></span></label>
