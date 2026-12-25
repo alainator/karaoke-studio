@@ -2568,16 +2568,28 @@ def _film_next(server):
     return None
 
 
+def _film_wants(server):
+    """Is there something to do for this card (None: a cut to make)?"""
+    for jid in sorted(_FILM["jobs"]):
+        try:
+            if film.wants(job_path(jid), server is not None, server and server["name"]):
+                return True
+        except HTTPException:
+            _FILM["jobs"].discard(jid)
+    return False
+
+
 def _film_worker(server=None):
     """One per ComfyUI, and one (server=None) for the cuts, which need no graphics card."""
     engine, loaded = comfy.Comfy(server["url"]) if server else None, 0.0       # loaded: since when our models are on the card
     busy = (lambda: film_card_busy(server, engine, bool(loaded)) or (loaded and time.time() - loaded > FILM_LOOK_S and "a look at who else needs it")) if server else film_busy
     while not _FILM["stop"]:
         try:
-            why = busy()
+            want = _film_wants(server)
+            why = busy() if want else None        # (looking costs something: only when there's work)
             if server:
                 _FILM["why"][server["name"]] = why
-            got = None if why else _film_next(server)
+            got = _film_next(server) if want and not why else None
             if got:
                 jid, jd, t = got
                 loaded = loaded or (time.time() if server else 0.0)

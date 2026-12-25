@@ -89,10 +89,11 @@ Somebody who made nothing of the film does it, best as two agents of their own t
 
 > `ks film audit SONG watch --as "eyes"` prints times and a question. Look at every shot with `ks film watch SONG T T T T` (four
 > moments at least, and single moments enlarge). Say per shot what is happening and anything odd: hands, things that
-> change, things that make no sense. Send `{"1": {"what": "...", "odd": ""}, ...}` with `ks film audit SONG watch FILE --as "eyes"`.
+> change, things that make no sense. Send `{"1": {"what": "...", "odd": "", "small": ""}, ...}` with `ks film audit SONG watch FILE --as "eyes"`.
 
 and the same with `compare --as "twins"`: is it the same person, thing, place each time? Don't tell them the prompts, the
-story or what was hard. What they find odd becomes a note: put it right, or answer why it stays (`ks film done`).
+story or what was hard. What they find odd becomes a note: put it right, or answer why it stays (`ks film done`). Small remarks don't hold the
+film up; fix them when it's easy. After three rounds of the final check, answer what is left honestly instead of starting again: the person decides.
 
 ## 7. The person
 

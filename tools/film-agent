@@ -43,7 +43,8 @@ def task(f):
 Run `ks film audit {song} {role} --as {name}`: it prints a question and items with times. Look at each item in the film with
 `ks film watch {song} T T T T` (it prints the path of a PNG; open it): at least four moments per item, and single moments, which come larger, for
 hands, faces and things. {'Say what is happening and anything odd: hands and fingers, things that change or vanish, things that make no sense, anything cut off.' if role == 'watch' else 'Is it the same person, thing or place each time: face, hair, clothes, jewelry, shape, color, size against a head?'}
-Then write the answers to a file, {{"key": {{"what": "what you saw, in your own words", "odd": "what is odd, or empty"}}, ...}} with every key, and send it with
+Then write the answers to a file, {{"key": {{"what": "what you saw, in your own words", "odd": "...", "small": "..."}}, ...}} with every key ("odd": what
+somebody watching once at normal speed would notice or not understand, and it will be put right; "small": what only a close look finds; empty when there's nothing), and send it with
 `ks film audit {song} {role} FILE --as {name}`. Use no other ks command. Don't look for the story or the prompts. Be strict: what you let pass, a person finds."""
     book = open(os.path.join(HERE, ".claude", "skills", "karaoke-film", "SKILL.md"), encoding="utf-8").read().split("---", 2)[-1]
     return f"""You make a comic film for a karaoke song in KaraPOW! Studio, with the command `ks film`. The song is {song} ({f['artist']} - {f['title']}).

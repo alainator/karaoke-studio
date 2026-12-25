@@ -1616,7 +1616,7 @@ FILM_HELP = """ks film: a comic video of its own for a song that has none (the p
   ks film cut SONG                        the film on the song's clock
   ks film watch SONG T [T ...]            moments of the cut, with the words of the song over it
   ks film audit SONG watch|compare [FILE.json|-] --as NAME    the final check, by somebody who made nothing of it: without a file
-                                          the questions, with one the answers {"1": {"what": "...", "odd": ""}, ...}
+                                          the questions, with one the answers {"1": {"what": "...", "odd": "", "small": ""}, ...}
   ks film done SONG NOTE "what was done"  a note is dealt with
   ks film submit SONG --unchecked "..."   ask the person; say honestly what nobody checked
   ks film cancel SONG                     take back what's queued

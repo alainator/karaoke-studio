@@ -1071,7 +1071,7 @@ function fmChecks(f, s) {      // what the AI saw in a shot, and what it turned 
   }
   const bad = items.filter(x => x.check && !x.check.ok);
   if (bad.length) out.push(`<li>Turned down ${bad.length}: ${bad.slice(-3).map(x => esc(x.check.wrong)).join("; ")}</li>`);
-  const w = (f.audits.watch || {})[s.id]; if (w) out.push(`<li><b>Final check</b> (${esc(w.by)}): ${esc(w.what)}${w.odd ? ` <span class="tag warn">odd</span> ${esc(w.odd)}` : ""}</li>`);
+  const w = (f.audits.watch || {})[s.id]; if (w) out.push(`<li><b>Final check</b> (${esc(w.by)}): ${esc(w.what)}${w.odd ? ` <span class="tag warn">odd</span> ${esc(w.odd)}` : ""}${w.small ? ` <span class="tag">small</span> ${esc(w.small)}` : ""}</li>`);
   return out.length ? `<ul class="fmsees">${out.join("")}</ul>` : `<div class="m">Nothing checked yet</div>`;
 }
 function fmShot(id, f, s, mode) {      // mode: ai, you

@@ -755,6 +755,10 @@ def left(d, role):
     return [k for k in keys if (have.get(k) or {}).get("sig") != _sig_of(d, role, k)]
 
 
+KNOW = "It is a comic: a page of panels shows several moments side by side, a panel stands still until its turn comes, little moves, and a hand outside the picture is no mistake. " \
+       "odd: what somebody watching it once at normal speed would notice or not understand. small: what only a close look finds."
+
+
 def audit_task(job_dir, role):
     """What a checker is given: times and questions, never the prompts, the story's lines or what was hard."""
     d = load(job_dir)
@@ -767,15 +771,15 @@ def audit_task(job_dir, role):
         for j, s in enumerate(g["shots"]):
             times[s["id"]] = [round(max(g["start"], s["at"]), 2), round(g["end"], 2), f"panel {j + 1} of {len(g['shots'])}" if len(g["shots"]) > 1 else None]
     if role == "watch":
-        return {"role": role, "ask": "What is happening here, and is anything odd? Look also at every hand, and at what moves.", "items": [{"key": k, "from": times[k][0], "to": times[k][1], "panel": times[k][2]} for k in left(d, role)]}
+        return {"role": role, "ask": "What is happening here, and is anything odd? Look also at every hand, and at what moves.", "know": KNOW, "items": [{"key": k, "from": times[k][0], "to": times[k][1], "panel": times[k][2]} for k in left(d, role)]}
     by = compared(d)
     names = {_of(kind, t): t["name"] for kind in ("people", "props", "places") for t in d["story"][kind]}
-    return {"role": role, "ask": "Is it the same person, thing or place each time: face, hair, clothes, jewelry, shape, color, size against a head, light?",
+    return {"role": role, "ask": "Is it the same person, thing or place each time: face, hair, clothes, jewelry, shape, color, size against a head, light?", "know": KNOW,
             "items": [{"key": k, "name": names[k], "shots": [{"shot": i, "from": times[i][0], "to": times[i][1], "panel": times[i][2]} for i in by[k]]} for k in left(d, role)]}
 
 
 def audit(job_dir, role, answers, by):
-    """A checker's answers: {key: {"what", "odd"}}; anything odd becomes a note that has to be dealt with."""
+    """A checker's answers: {key: {"what", "odd", "small"}}; anything odd becomes a note that has to be dealt with, small remarks are only kept."""
     with change(job_dir) as d:
         _state(d, "making")
         _fresh_cut(d)
@@ -790,7 +794,7 @@ def audit(job_dir, role, answers, by):
             if not isinstance(a, dict) or "odd" not in a:
                 raise FilmError(f"{k}: “odd” is missing (what's odd, or an empty text when nothing is)")
             odd = _text(a["odd"], "odd", 0, 600)
-            rec = {"what": _text(a.get("what"), f"{k}: what you saw, in your own words", 10, 600), "odd": odd, "by": by, "at": time.time(), "sig": _sig_of(d, role, k)}
+            rec = {"what": _text(a.get("what"), f"{k}: what you saw, in your own words", 10, 600), "odd": odd, "small": _text(a.get("small"), "small", 0, 600), "by": by, "at": time.time(), "sig": _sig_of(d, role, k)}
             d["audits"].setdefault(role, {})[k] = rec
             if odd:
                 shot = k if role == "watch" else None
@@ -887,13 +891,21 @@ def recover(job_dir):
             _save(job_dir, d)
 
 
+def _first(d, graphics, name):
+    if not d or graphics and name and d.get("gpu", "auto") not in ("auto", name):
+        return None
+    return next((t for t in d["tasks"] if t["state"] == "queued" and (t["kind"] != "cut") == graphics), None)
+
+
+def wants(job_dir, graphics=True, name=None):
+    return _first(load(job_dir, must=False), graphics, name) is not None
+
+
 def claim(job_dir, graphics=True, name=None):
     """The next task of a film, marked as running, for the card called `name`; a cut needs no graphics card. None: nothing to do."""
     with _LOCK:
         d = load(job_dir, must=False)
-        if d and graphics and name and d.get("gpu", "auto") not in ("auto", name):
-            return None
-        t = next((t for t in (d or {}).get("tasks", []) if t["state"] == "queued" and (t["kind"] != "cut") == graphics), None)
+        t = _first(d, graphics, name)
         if t:
             t.update(state="running", started=time.time(), on=name)
             _save(job_dir, d)
