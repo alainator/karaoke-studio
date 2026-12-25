@@ -1,4 +1,4 @@
-"""The Studio app (PWA): the manifest (icons inlined), the service worker served for the whole site, push keys and
+"""The Studio app (PWA): the manifest and its icons, the service worker served for the whole site, push keys and
 subscriptions (people only), and a notification for each new guest request. Sending is stubbed: no network."""
 import json, os, subprocess, unittest
 
@@ -37,7 +37,9 @@ class PwaTests(unittest.TestCase):
         st, h, b = _asgi.call(A.app, "GET", "/manifest.webmanifest")
         m = json.loads(b)
         self.assertEqual((st, m["display"], m["start_url"]), (200, "standalone", "/"))
-        self.assertTrue(all(i["src"].startswith("data:image/png;base64,") for i in m["icons"]))
+        self.assertLess(len(b), 2000)                      # (icons packed into it as data don't install on Android)
+        for i in m["icons"]:
+            self.assertEqual(_asgi.call(A.app, "GET", i["src"])[0], 200)
         self.assertIn("maskable", [i["purpose"] for i in m["icons"]])
         st, h, b = _asgi.call(A.app, "GET", "/sw.js")
         self.assertEqual((st, h.get("service-worker-allowed")), (200, "/"))

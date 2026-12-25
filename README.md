@@ -153,7 +153,9 @@ proxy with a login in front (Authelia, Authentik, oauth2-proxy…), and set in `
 - `STUDIO_PERSON_HEADER`: the header in which your proxy says who is signed in; edits are signed with it
 - `AGENT_KEYS_REQUIRED=1` when other programs can reach the port directly
 
-Over https it also installs as an app on a phone, with a notification for every request.
+Over https it also installs as an app on a phone or tablet, with a notification for every request. If installing fails behind a login, let these
+four addresses through without it; they hold nothing but the app's name and icon: `/manifest.webmanifest`, `/static/pwa/icon-192.png`,
+`/static/pwa/icon-512.png`, `/static/pwa/icon-maskable-512.png`.
 
 ### 3. KaraPOW! (the player)
 

@@ -7725,14 +7725,10 @@ def index():
 
 @app.get("/manifest.webmanifest")
 def manifest():
-    """The Studio app (installable). Its icons are inlined: a login in front of the Studio (Authentik) may not let the
-    browser fetch them on their own while it installs the app."""
-    import base64
-
-    def icon(name, size, purpose):
-        b = open(f"{HERE}/static/pwa/{name}", "rb").read()
-        return {"src": "data:image/png;base64," + base64.b64encode(b).decode(), "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
-    m = {"name": C.STUDIO_NAME if getattr(C, "STUDIO_NAME", "") else "KaraPOW! Studio", "short_name": "Studio", "start_url": "/",
+    """The Studio app (installable). Behind a login, let this and the three icons through without it (README: Opening it from other devices): some
+    browsers fetch them without the page's cookies while they install the app. (Icons packed into this file don't install on Android.)"""
+    icon = lambda name, size, purpose: {"src": f"/static/pwa/{name}?v=2", "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
+    m = {"id": "/", "name": C.STUDIO_NAME if getattr(C, "STUDIO_NAME", "") else "KaraPOW! Studio", "short_name": "Studio", "start_url": "/",
          "scope": "/", "display": "standalone", "background_color": "#2E1115", "theme_color": "#130708",
          "description": "Make karaoke songs, answer the party's requests, fix lyrics.",
          "icons": [icon("icon-192.png", 192, "any"), icon("icon-512.png", 512, "any"), icon("icon-maskable-512.png", 512, "maskable")]}
