@@ -239,7 +239,7 @@ a.lnk:hover { text-decoration: underline; }
 .paircode { font: 800 34px/1.2 var(--font-display); letter-spacing: .14em; font-variant-numeric: tabular-nums; color: var(--accent); user-select: all; }
 .ptable { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ptable th, .ptable td { text-align: left; padding: 8px 6px; vertical-align: top; }
-@media (max-width: 600px) { .ptable .c-opt { display: none; } }
+@media (max-width: 600px) { .ptable .c-opt { display: none; } #players { overflow-x: auto; } .ptable th, .ptable td { padding-inline: 4px; overflow-wrap: anywhere; } }
 .eflags { border-color: var(--warn); }
 .eflags .fl { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .eflags .fl:last-child { border-bottom: 0; }
