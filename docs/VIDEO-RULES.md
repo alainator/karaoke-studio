@@ -22,7 +22,7 @@ Look at it as somebody who has never read the prompt. Answer in words, not with 
 
 1. **What is happening here?** If the answer isn't the line from the story, the picture is wrong, however clean it is.
 2. **Would a real person do it like this?** Is the fabric under the needle, does the hand hold what it should hold, does the thing work this way?
-3. **Follow every arm** from the shoulder to the fingertips. Is it there, is it connected, as long as a grown-up's, in front of or behind the right things? Then the fingers: number, length, direction, thumb on the right side.
+3. **Follow every arm** from the shoulder to the fingertips. Is it there, is it connected, as long as a grown-up's, in front of or behind the right things? Then the fingers: number, length, direction, thumb on the right side. Do this for every hand in the shot, also the small, dark and hanging ones, each enlarged on its own: a contact sheet hides a sixth finger. If a hand isn't needed, frame closer and leave it out.
 4. **Nothing goes through anything:** no arm through a machine, no needle in a finger, no string over a hand that lies on it.
 5. **Lines that must join do join:** string to its bow, thread to its seam, strap to its bag, spout to its tap. A seam is one thin straight line in the color of the cloth.
 6. **Measure the props** against the head and compare with the number from step 1.5.
